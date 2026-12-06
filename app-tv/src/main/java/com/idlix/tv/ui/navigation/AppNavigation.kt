@@ -1,5 +1,6 @@
 package com.idlix.tv.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -16,6 +17,8 @@ import com.idlix.data.update.AppPlatform
 import com.idlix.data.update.AppUpdateManager
 import com.idlix.data.update.AppUpdateState
 import com.idlix.tv.BuildConfig
+import com.idlix.tv.channel.TvDeepLink
+import com.idlix.tv.channel.TvDeepLinkTarget
 import com.idlix.tv.ui.components.NavItem
 import com.idlix.tv.ui.components.TvNavDrawer
 import com.idlix.tv.ui.components.TvUpdateDialog
@@ -31,12 +34,60 @@ import com.idlix.tv.ui.screens.settings.SubtitlePositionEditorScreen
 
 @Composable
 fun AppNavigation(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pendingDeepLinkUri: Uri? = null,
+    onDeepLinkConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
+
+    LaunchedEffect(pendingDeepLinkUri) {
+        val uri = pendingDeepLinkUri ?: return@LaunchedEffect
+        val target = TvDeepLink.parse(uri)
+        onDeepLinkConsumed()
+        when (target) {
+            TvDeepLinkTarget.Home -> navController.navigate(Screen.Home.route) {
+                popUpTo(Screen.Home.route) { inclusive = true }
+                launchSingleTop = true
+            }
+            TvDeepLinkTarget.Movies -> navController.navigate(Screen.Movies.route) {
+                popUpTo(Screen.Home.route)
+                launchSingleTop = true
+            }
+            TvDeepLinkTarget.Series -> navController.navigate(Screen.Series.route) {
+                popUpTo(Screen.Home.route)
+                launchSingleTop = true
+            }
+            TvDeepLinkTarget.ContinueWatching -> navController.navigate(Screen.ContinueWatching.route) {
+                popUpTo(Screen.Home.route)
+                launchSingleTop = true
+            }
+            is TvDeepLinkTarget.Detail -> {
+                navController.navigate(Screen.Detail.createRoute(target.contentType, target.slug)) {
+                    launchSingleTop = true
+                }
+            }
+            is TvDeepLinkTarget.Play -> {
+                navController.navigate(
+                    Screen.Player.createRoute(
+                        contentType = target.contentType,
+                        contentId = target.contentId,
+                        title = target.title,
+                        poster = target.poster,
+                        backdrop = target.backdrop,
+                        slug = target.slug,
+                        season = target.season,
+                        episode = target.episode
+                    )
+                ) {
+                    launchSingleTop = true
+                }
+            }
+            null -> Unit
+        }
+    }
 
     val updateState by AppUpdateManager.state.collectAsState()
     val showUpdatePrompt by AppUpdateManager.showUpdatePrompt.collectAsState()

@@ -8,6 +8,8 @@ import com.idlix.data.model.MovieItem
 import com.idlix.data.model.SeriesItem
 import com.idlix.data.model.WatchHistoryItem
 import com.idlix.data.repository.IdlixRepository
+import com.idlix.tv.channel.TvChannelManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +76,15 @@ class HomeViewModel(
                         popularSeries = series,
                         actionMovies = action
                     )
+
+                    launch(Dispatchers.IO) {
+                        TvChannelManager.publishCatalogChannels(
+                            context = getApplication(),
+                            trending = trending,
+                            popularMovies = popular,
+                            popularSeries = series
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(

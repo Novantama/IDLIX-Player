@@ -193,4 +193,7 @@
     <string name="update_error_download_failed">Gagal mengunduh file APK pembaruan.</string>
     <string name="update_error_invalid_apk">File APK yang diunduh rusak atau tidak valid.</string>
     <string name="update_error_install_failed">Tidak dapat membuka pemasang APK di perangkat ini.</string>
+    <string name="tv_channel_trending">IDLIX — Sedang Tren</string>
+    <string name="tv_channel_movies">IDLIX — Film Populer</string>
+    <string name="tv_channel_series">IDLIX — Serial TV Populer</string>
 </resources>

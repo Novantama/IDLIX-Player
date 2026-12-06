@@ -169,4 +169,7 @@
     <string name="subdl_error_generic">Terjadi kesalahan dari SubDL: %s</string>
     <string name="subdl_type_title_btn">Ketik Judul Manual</string>
     <string name="advanced_options">Opsi Lanjutan</string>
+    <string name="tv_channel_trending">IDLIX — Sedang Tren</string>
+    <string name="tv_channel_movies">IDLIX — Film Populer</string>
+    <string name="tv_channel_series">IDLIX — Serial TV Populer</string>
 </resources>

@@ -193,4 +193,7 @@
     <string name="update_error_download_failed">Failed to download update APK.</string>
     <string name="update_error_invalid_apk">Downloaded APK file is corrupted or invalid.</string>
     <string name="update_error_install_failed">Could not launch APK installer on this device.</string>
+    <string name="tv_channel_trending">IDLIX — Trending Now</string>
+    <string name="tv_channel_movies">IDLIX — Popular Movies</string>
+    <string name="tv_channel_series">IDLIX — Popular TV Series</string>
 </resources>
