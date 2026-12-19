@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.idlix.data.model.PlaybackSpeed
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.mobile.R
 import com.idlix.mobile.ui.screens.detail.NextEpisodeInfo
@@ -82,6 +84,7 @@ fun MobilePlayerOverlay(
     isFullscreen: Boolean,
     isSubtitleEnabled: Boolean,
     selectedSubtitle: SubtitleTrack? = null,
+    playbackSpeed: PlaybackSpeed = PlaybackSpeed.NORMAL,
     nextEpisode: NextEpisodeInfo?,
     isNextEpisodeDismissed: Boolean,
     brightnessIndicator: Float?, // 0f..1f or null if not dragging
@@ -92,6 +95,7 @@ fun MobilePlayerOverlay(
     onSeekTo: (Long) -> Unit,
     onToggleFullscreen: () -> Unit,
     onOpenSubtitlePicker: () -> Unit,
+    onOpenSpeedPicker: () -> Unit = {},
     onBackClick: () -> Unit,
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
@@ -327,6 +331,38 @@ fun MobilePlayerOverlay(
                                     }
                                     Text(
                                         text = "Sub: $currentLangBadge",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            // Playback Speed Pill
+                            val isCustomSpeed = playbackSpeed != PlaybackSpeed.NORMAL
+                            Surface(
+                                color = if (isCustomSpeed) IdlixRed else Color.White.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        onOpenSpeedPicker()
+                                        onUserInteraction()
+                                    }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Speed,
+                                        contentDescription = stringResource(R.string.playback_speed),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = playbackSpeed.shortLabel,
                                         color = Color.White,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold

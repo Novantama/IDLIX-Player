@@ -1,10 +1,12 @@
 package com.idlix.tv.channel
 
 import android.annotation.SuppressLint
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.net.Uri
 import android.provider.BaseColumns
 import android.util.Log
@@ -101,12 +103,13 @@ object TvChannelManager {
                 .take(MAX_WATCH_NEXT_PROGRAMS)
 
             val activeProviderIds = HashSet<String>(activeItems.size)
+            val logoUri = buildWatchNextLogoUri(appCtx)
 
             for (item in activeItems) {
                 val providerId = "watch_next:${item.contentId}"
                 activeProviderIds.add(providerId)
 
-                val program = buildWatchNextProgram(item, providerId)
+                val program = buildWatchNextProgram(item, providerId, logoUri)
                 val existingId = existing[providerId]
                 if (existingId != null) {
                     resolver.update(
@@ -219,6 +222,7 @@ object TvChannelManager {
         val resolver = context.contentResolver
         val existing = queryChannelProgramsByProvider(context, channelId)
         val activeIds = HashSet<String>(movies.size)
+        val logoUri = buildWatchNextLogoUri(context)
 
         movies.forEachIndexed { index, item ->
             if (item.slug.isBlank()) return@forEachIndexed
@@ -249,6 +253,8 @@ object TvChannelManager {
                 .setTitle(item.title)
                 .setPosterArtUri(Uri.parse(primaryArt))
                 .setPosterArtAspectRatio(aspect)
+                .setLogoUri(logoUri)
+                .setLogoContentDescription("IDLIX TV")
                 .setIntentUri(TvDeepLink.detailUri("movie", item.slug))
                 .setInternalProviderId(providerId)
                 .setWeight(movies.size - index)
@@ -287,6 +293,7 @@ object TvChannelManager {
         val resolver = context.contentResolver
         val existing = queryChannelProgramsByProvider(context, channelId)
         val activeIds = HashSet<String>(seriesList.size)
+        val logoUri = buildWatchNextLogoUri(context)
 
         seriesList.forEachIndexed { index, item ->
             if (item.slug.isBlank()) return@forEachIndexed
@@ -314,6 +321,8 @@ object TvChannelManager {
                 .setTitle(item.title)
                 .setPosterArtUri(Uri.parse(primaryArt))
                 .setPosterArtAspectRatio(aspect)
+                .setLogoUri(logoUri)
+                .setLogoContentDescription("IDLIX TV")
                 .setIntentUri(TvDeepLink.detailUri("tv_series", item.slug))
                 .setInternalProviderId(providerId)
                 .setWeight(seriesList.size - index)
@@ -401,7 +410,13 @@ object TvChannelManager {
         return result
     }
 
-    private fun buildWatchNextProgram(item: WatchHistoryItem, providerId: String): WatchNextProgram {
+    private fun buildWatchNextLogoUri(context: Context): Uri {
+        return Uri.parse(
+            "${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.drawable.ic_idlix_watch_next_badge}"
+        )
+    }
+
+    private fun buildWatchNextProgram(item: WatchHistoryItem, providerId: String, logoUri: Uri): WatchNextProgram {
         val isEpisode = item.contentType == "episode"
         val builder = WatchNextProgram.Builder()
             .setType(
@@ -413,6 +428,8 @@ object TvChannelManager {
             .setTitle(item.title)
             .setPosterArtUri(Uri.parse(item.resolvedThumbnail))
             .setPosterArtAspectRatio(TvContractCompat.WatchNextPrograms.ASPECT_RATIO_16_9)
+            .setLogoUri(logoUri)
+            .setLogoContentDescription("IDLIX TV")
             .setIntentUri(TvDeepLink.playUri(item))
             .setInternalProviderId(providerId)
 
@@ -453,11 +470,21 @@ object TvChannelManager {
             ?: ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
             ?: return null
 
-        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 160
-        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 160
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val size = 160
+        val intrinsicW = drawable.intrinsicWidth.takeIf { it > 0 } ?: size
+        val intrinsicH = drawable.intrinsicHeight.takeIf { it > 0 } ?: size
+        val padding = 16
+        val avail = size - padding * 2
+        val scale = minOf(avail.toFloat() / intrinsicW, avail.toFloat() / intrinsicH)
+        val drawW = (intrinsicW * scale).roundToInt().coerceAtLeast(1)
+        val drawH = (intrinsicH * scale).roundToInt().coerceAtLeast(1)
+        val left = (size - drawW) / 2
+        val top = (size - drawH) / 2
+
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
             val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            canvas.drawColor(Color.parseColor("#141414"))
+            drawable.setBounds(left, top, left + drawW, top + drawH)
             drawable.draw(canvas)
         }
     }

@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold geometric "IX" monogram in pure white on transparent background -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,26 L36,26 L36,82 L22,82 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,26 L57,26 L86,82 L72,82 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,26 L86,26 L57,82 L43,82 Z" />
+</vector>

@@ -208,4 +208,10 @@
     <string name="subdl_error_generic">Terjadi kesalahan dari SubDL: %s</string>
     <string name="subdl_type_title_btn">Ketik Judul Manual</string>
     <string name="advanced_options">Opsi Lanjutan</string>
+
+    <!-- Kecepatan Pemutaran -->
+    <string name="playback_speed">Kecepatan Pemutaran</string>
+    <string name="speed_slow">0.5x (Lambat)</string>
+    <string name="speed_normal">1x (Normal)</string>
+    <string name="speed_fast">2x (Cepat)</string>
 </resources>

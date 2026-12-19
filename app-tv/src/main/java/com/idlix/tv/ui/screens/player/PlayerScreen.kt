@@ -64,6 +64,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.idlix.data.local.PlayerAppearanceStore
+import com.idlix.data.model.PlaybackSpeed
 import com.idlix.player.ui.SubtitleOverlay
 import com.idlix.player.ui.rememberPlayerCues
 import com.idlix.tv.R
@@ -160,6 +161,8 @@ fun PlayerScreen(
     var userInteractionCount by remember { mutableIntStateOf(0) }
     var wasPlayingBeforeBackground by remember { mutableStateOf(false) }
     var isEditingPositionOnVideo by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
+    var isSpeedPickerVisible by remember { mutableStateOf(false) }
 
     val remainingMs = if (duration > 0L) (duration - currentPos).coerceAtLeast(0L) else Long.MAX_VALUE
     val isNearEnd = duration > 60_000L && remainingMs in 0L..90_000L
@@ -188,8 +191,8 @@ fun PlayerScreen(
     }
 
     // Auto-hide controls after 6 seconds of inactivity, paused during modal, scrubbing, editor or next episode prompt
-    LaunchedEffect(showControls, uiState.isSubtitlePickerVisible, isScrubbing, userInteractionCount, isNextPromptVisible, isEditingPositionOnVideo) {
-        if (uiState.isSubtitlePickerVisible || isScrubbing || isNextPromptVisible || isEditingPositionOnVideo) {
+    LaunchedEffect(showControls, uiState.isSubtitlePickerVisible, isSpeedPickerVisible, isScrubbing, userInteractionCount, isNextPromptVisible, isEditingPositionOnVideo) {
+        if (uiState.isSubtitlePickerVisible || isSpeedPickerVisible || isScrubbing || isNextPromptVisible || isEditingPositionOnVideo) {
             // Keep controls open or don't steal focus from prompt / modals
             return@LaunchedEffect
         }
@@ -198,15 +201,15 @@ fun PlayerScreen(
             showControls = false
         } else {
             try {
-                if (!isNextPromptVisible && !uiState.isSubtitlePickerVisible) {
+                if (!isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible) {
                     rootFocusRequester.requestFocus()
                 }
             } catch (e: Exception) {}
         }
     }
 
-    LaunchedEffect(showControls) {
-        if (showControls) {
+    LaunchedEffect(showControls, isSpeedPickerVisible, uiState.isSubtitlePickerVisible, isEditingPositionOnVideo) {
+        if (showControls && !isSpeedPickerVisible && !uiState.isSubtitlePickerVisible && !isEditingPositionOnVideo) {
             delay(50)
             try {
                 playButtonFocusRequester.requestFocus()
@@ -236,6 +239,10 @@ fun PlayerScreen(
                                 true
                             } else if (uiState.isSubtitlePickerVisible) {
                                 viewModel.closeSubtitlePicker()
+                                true
+                            } else if (isSpeedPickerVisible) {
+                                isSpeedPickerVisible = false
+                                userInteractionCount++
                                 true
                             } else if (isNextPromptVisible) {
                                 viewModel.dismissNextEpisode()
@@ -548,6 +555,12 @@ fun PlayerScreen(
                 activePlayer = exoPlayer
             }
 
+            LaunchedEffect(exoPlayer, playbackSpeed) {
+                try {
+                    exoPlayer.setPlaybackSpeed(playbackSpeed.speed)
+                } catch (_: Exception) {}
+            }
+
             // Sync playback position & throttle save progress to avoid disk I/O lag
             LaunchedEffect(exoPlayer) {
                 var lastSavedPos = 0L
@@ -657,12 +670,13 @@ fun PlayerScreen(
             // D-Pad Player Controls
             TvPlayerControls(
                 title = resolved.title,
-                isVisible = showControls && !uiState.isSubtitlePickerVisible && !isEditingPositionOnVideo,
+                isVisible = showControls && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isEditingPositionOnVideo,
                 isPlaying = isPlaying,
                 currentPosMs = currentPos,
                 durationMs = duration,
                 isSubtitleEnabled = uiState.isSubtitleEnabled,
                 selectedSubtitleLabel = uiState.selectedSubtitle?.label,
+                playbackSpeed = playbackSpeed,
                 playButtonModifier = Modifier.focusRequester(playButtonFocusRequester),
                 onPlayPauseClick = {
                     if (exoPlayer.isPlaying) {
@@ -714,6 +728,10 @@ fun PlayerScreen(
                 },
                 onOpenSubtitlePicker = {
                     viewModel.openSubtitlePicker()
+                    userInteractionCount++
+                },
+                onOpenSpeedPicker = {
+                    isSpeedPickerVisible = true
                     userInteractionCount++
                 }
             )
@@ -795,6 +813,21 @@ fun PlayerScreen(
                 }
             )
 
+            // Playback Speed Picker Modal
+            TvPlaybackSpeedModal(
+                isVisible = isSpeedPickerVisible,
+                currentSpeed = playbackSpeed,
+                onSelectSpeed = { speed ->
+                    playbackSpeed = speed
+                    isSpeedPickerVisible = false
+                    userInteractionCount++
+                },
+                onDismiss = {
+                    isSpeedPickerVisible = false
+                    userInteractionCount++
+                }
+            )
+
             // Direct in-player subtitle position editor overlay
             if (isEditingPositionOnVideo) {
                 SubtitlePositionEditorContent(
@@ -816,7 +849,7 @@ fun PlayerScreen(
                 TvNextEpisodePrompt(
                     nextEpisode = uiState.nextEpisode!!,
                     remainingSeconds = remainingSec,
-                    isVisible = isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isEditingPositionOnVideo,
+                    isVisible = isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isEditingPositionOnVideo,
                     onPlayNext = {
                         viewModel.playNextEpisode()
                     },

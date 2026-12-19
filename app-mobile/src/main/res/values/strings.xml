@@ -243,4 +243,10 @@
     <string name="update_error_download_failed">Failed to download update APK.</string>
     <string name="update_error_invalid_apk">Downloaded APK file is corrupted or invalid.</string>
     <string name="update_error_install_failed">Could not launch APK installer on this device.</string>
+
+    <!-- Playback Speed -->
+    <string name="playback_speed">Playback Speed</string>
+    <string name="speed_slow">0.5x (Slow)</string>
+    <string name="speed_normal">1x (Normal)</string>
+    <string name="speed_fast">2x (Fast)</string>
 </resources>

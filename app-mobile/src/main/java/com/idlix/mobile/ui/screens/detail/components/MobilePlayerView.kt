@@ -66,6 +66,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.idlix.data.model.PlaybackSpeed
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.local.PlayerAppearanceStore
@@ -125,6 +126,8 @@ fun MobilePlayerView(
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(true) }
+    var playbackSpeed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
+    var isSpeedPickerVisible by remember { mutableStateOf(false) }
 
     // Gestures feedback state
     var brightnessIndicator by remember { mutableStateOf<Float?>(null) }
@@ -137,10 +140,16 @@ fun MobilePlayerView(
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
 
     // Auto-hide controls after 5 seconds of inactivity
-    LaunchedEffect(showControls, isPlaying, userInteractionCount) {
-        if (showControls && isPlaying) {
+    LaunchedEffect(showControls, isPlaying, isSpeedPickerVisible, userInteractionCount) {
+        if (showControls && isPlaying && !isSpeedPickerVisible) {
             delay(5000)
             showControls = false
+        }
+    }
+
+    LaunchedEffect(isInPipMode) {
+        if (isInPipMode) {
+            isSpeedPickerVisible = false
         }
     }
 
@@ -338,6 +347,12 @@ fun MobilePlayerView(
                 activePlayer = exoPlayer
             }
 
+            LaunchedEffect(exoPlayer, playbackSpeed) {
+                try {
+                    exoPlayer.setPlaybackSpeed(playbackSpeed.speed)
+                } catch (_: Exception) {}
+            }
+
             // Sync current position and periodically record progress
             LaunchedEffect(exoPlayer) {
                 var lastSavedPos = 0L
@@ -532,6 +547,7 @@ fun MobilePlayerView(
                     isFullscreen = isFullscreen,
                     isSubtitleEnabled = isSubtitleEnabled,
                     selectedSubtitle = selectedSubtitle,
+                    playbackSpeed = playbackSpeed,
                     nextEpisode = nextEpisode,
                     isNextEpisodeDismissed = isNextEpisodeDismissed,
                     brightnessIndicator = brightnessIndicator,
@@ -552,10 +568,28 @@ fun MobilePlayerView(
                     },
                     onToggleFullscreen = onToggleFullscreen,
                     onOpenSubtitlePicker = onOpenSubtitlePicker,
+                    onOpenSpeedPicker = {
+                        isSpeedPickerVisible = true
+                        userInteractionCount++
+                    },
                     onBackClick = onBackClick,
                     onPlayNextEpisode = onPlayNextEpisode,
                     onDismissNextEpisode = onDismissNextEpisode,
                     onUserInteraction = { userInteractionCount++ }
+                )
+
+                PlaybackSpeedModalBottomSheet(
+                    isVisible = isSpeedPickerVisible,
+                    currentSpeed = playbackSpeed,
+                    onSelectSpeed = { speed ->
+                        playbackSpeed = speed
+                        isSpeedPickerVisible = false
+                        userInteractionCount++
+                    },
+                    onDismiss = {
+                        isSpeedPickerVisible = false
+                        userInteractionCount++
+                    }
                 )
             }
         } else {

@@ -172,4 +172,10 @@
     <string name="tv_channel_trending">IDLIX — Sedang Tren</string>
     <string name="tv_channel_movies">IDLIX — Film Populer</string>
     <string name="tv_channel_series">IDLIX — Serial TV Populer</string>
+
+    <!-- Kecepatan Pemutaran -->
+    <string name="playback_speed">Kecepatan Pemutaran</string>
+    <string name="speed_slow">0.5x (Lambat)</string>
+    <string name="speed_normal">1x (Normal)</string>
+    <string name="speed_fast">2x (Cepat)</string>
 </resources>
