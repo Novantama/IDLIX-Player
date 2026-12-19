@@ -69,6 +69,10 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
     .btn-blue:hover { background: #1e40af; }
     .btn-green { background: #059669; color: white; }
     .btn-green:hover { background: #047857; }
+    .btn-purple { background: #7c3aed; color: white; }
+    .btn-purple:hover { background: #6d28d9; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .update-status { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px; background: #0f111a; border: 1px solid #1f2333; color: #9ca3af; display: none; line-height: 1.45; }
 
     .stats-row { display: flex; flex-wrap: wrap; gap: 20px; font-size: 12px; color: #6b7280; padding-top: 10px; border-top: 1px solid #1f2333; margin-top: 14px; }
     .footer { text-align: center; font-size: 12px; color: #4b5563; margin-top: 20px; }
@@ -163,13 +167,95 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
         <a href="/player" target="_blank" class="btn btn-green">🍿 Buka Web Player Laptop</a>
         <a href="/api/update/apk/tv" class="btn btn-primary">📺 Download TV APK (LAN)</a>
         <a href="/api/update/apk/mobile" class="btn btn-blue">📱 Download Mobile APK (LAN)</a>
+        <button id="btnGithubUpdate" type="button" class="btn btn-purple" onclick="triggerGithubUpdate()">⬇️ Update dari GitHub</button>
       </div>
+      <div id="gitUpdateStatus" class="update-status"></div>
     </div>
 
     <div class="footer">
       IDLIX Player Streaming Platform • Developed by Novantama
     </div>
   </div>
+
+  <script>
+    function setUpdateBanner(text, tone) {
+      const el = document.getElementById('gitUpdateStatus');
+      if (!el) return;
+      el.style.display = 'block';
+      el.textContent = text;
+      if (tone === 'success') {
+        el.style.borderColor = '#10b981';
+        el.style.color = '#6ee7b7';
+      } else if (tone === 'warn') {
+        el.style.borderColor = '#f59e0b';
+        el.style.color = '#fcd34d';
+      } else if (tone === 'error') {
+        el.style.borderColor = '#ef4444';
+        el.style.color = '#fca5a5';
+      } else {
+        el.style.borderColor = '#3b82f6';
+        el.style.color = '#93c5fd';
+      }
+    }
+
+    async function checkGithubStatus() {
+      const btn = document.getElementById('btnGithubUpdate');
+      try {
+        const res = await fetch('/api/system/git-status');
+        const data = await res.json();
+        if (!data || !data.supported) {
+          if (btn) btn.disabled = true;
+          setUpdateBanner((data && data.message) || 'Status Git tidak tersedia.', 'warn');
+          return;
+        }
+        if (btn && !data.isUpdating) {
+          btn.disabled = false;
+          btn.textContent = data.hasUpdate
+            ? '⬇️ Update dari GitHub (' + data.behindCount + ' baru)'
+            : '⬇️ Update dari GitHub';
+        }
+        if (data.fetchError) {
+          setUpdateBanner('Versi lokal: ' + data.branch + ' @ ' + data.localCommit + ' (offline: ' + data.fetchError + ')', 'warn');
+        } else if (data.hasUpdate) {
+          setUpdateBanner('Update tersedia: ' + data.localCommit + ' -> ' + data.remoteCommit + ' (' + data.remoteMessage + ')', 'warn');
+        } else {
+          setUpdateBanner('✅ Kode lokal sudah versi terbaru (' + data.branch + ' @ ' + data.localCommit + ')', 'info');
+        }
+      } catch (err) {
+        setUpdateBanner('Gagal memeriksa status GitHub: ' + (err && err.message ? err.message : 'kesalahan jaringan'), 'error');
+      }
+    }
+
+    async function triggerGithubUpdate() {
+      const btn = document.getElementById('btnGithubUpdate');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = '⏳ Mengambil update...';
+      setUpdateBanner('Sedang memeriksa dan menarik perubahan terbaru dari GitHub...', 'info');
+
+      try {
+        const res = await fetch('/api/system/git-update', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          const detail = data && data.detail ? ' (' + data.detail + ')' : '';
+          setUpdateBanner(((data && data.message) || 'Gagal melakukan update.') + detail, 'error');
+          btn.disabled = false;
+          btn.textContent = '⬇️ Update dari GitHub';
+          return;
+        }
+        setUpdateBanner(data.message || 'Update selesai.', data.restartRequired ? 'warn' : 'success');
+        btn.disabled = false;
+        btn.textContent = '⬇️ Update dari GitHub';
+        await checkGithubStatus();
+      } catch (err) {
+        setUpdateBanner('Gagal menjalankan update: ' + (err && err.message ? err.message : 'kesalahan jaringan'), 'error');
+        btn.disabled = false;
+        btn.textContent = '⬇️ Update dari GitHub';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', checkGithubStatus);
+  </script>
 </body>
 </html>`;
 }

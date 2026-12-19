@@ -1,10 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { IdlixScraperEngine } from '../engine/IdlixScraperEngine.js';
 import { globalCache } from '../services/CacheService.js';
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -576,6 +580,209 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     }
     return path.resolve(process.cwd(), '..');
   };
+
+  const resolveGitRoot = (): string | null => {
+    const projectRoot = resolveProjectRoot();
+    const candidates = [
+      projectRoot,
+      path.resolve(projectRoot, '..'),
+      path.resolve(process.cwd()),
+      path.resolve(process.cwd(), '..'),
+    ];
+    for (const dir of candidates) {
+      if (fs.existsSync(path.join(dir, '.git'))) {
+        return dir;
+      }
+    }
+    return null;
+  };
+
+  const runGit = async (args: string[], cwd: string, timeoutMs = 20000) => {
+    const result = await execFileAsync('git', args, {
+      cwd,
+      timeout: timeoutMs,
+      windowsHide: true,
+    });
+    return {
+      stdout: (result.stdout || '').trim(),
+      stderr: (result.stderr || '').trim(),
+    };
+  };
+
+  const runNpm = async (args: string[], cwd: string, timeoutMs = 120000) => {
+    const result =
+      process.platform === 'win32'
+        ? await execFileAsync('cmd.exe', ['/d', '/s', '/c', 'npm.cmd', ...args], {
+            cwd,
+            timeout: timeoutMs,
+            windowsHide: true,
+          })
+        : await execFileAsync('npm', args, {
+            cwd,
+            timeout: timeoutMs,
+          });
+    return {
+      stdout: (result.stdout || '').trim(),
+      stderr: (result.stderr || '').trim(),
+    };
+  };
+
+  let isGitUpdating = false;
+
+  // ==========================================
+  // One-Click GitHub Repository Update Endpoints
+  // ==========================================
+  fastify.get('/api/system/git-status', async () => {
+    const gitRoot = resolveGitRoot();
+    if (!gitRoot) {
+      return { supported: false, message: 'Folder ini bukan repository Git.' };
+    }
+
+    try {
+      const branch = (await runGit(['rev-parse', '--abbrev-ref', 'HEAD'], gitRoot)).stdout || 'main';
+      let fetchError: string | null = null;
+      try {
+        await runGit(['fetch', 'origin', branch, '--quiet'], gitRoot, 20000);
+      } catch (err: any) {
+        fetchError = err?.stderr?.trim() || err?.message || 'Gagal menghubungi origin GitHub';
+      }
+
+      const localCommit = (await runGit(['rev-parse', '--short', 'HEAD'], gitRoot)).stdout;
+      const localMessage = (await runGit(['log', '-1', '--pretty=%s', 'HEAD'], gitRoot)).stdout;
+      const statusOut = (await runGit(['status', '--porcelain'], gitRoot)).stdout;
+
+      let behindCount = 0;
+      let remoteCommit = localCommit;
+      let remoteMessage = localMessage;
+
+      if (!fetchError) {
+        const behindRaw = (await runGit(['rev-list', '--count', `HEAD..origin/${branch}`], gitRoot)).stdout;
+        behindCount = parseInt(behindRaw, 10) || 0;
+        remoteCommit = (await runGit(['rev-parse', '--short', `origin/${branch}`], gitRoot)).stdout;
+        remoteMessage = (await runGit(['log', '-1', '--pretty=%s', `origin/${branch}`], gitRoot)).stdout;
+      }
+
+      return {
+        supported: true,
+        branch,
+        localCommit,
+        localMessage,
+        remoteCommit,
+        remoteMessage,
+        behindCount,
+        hasUpdate: behindCount > 0,
+        hasLocalChanges: statusOut.length > 0,
+        isUpdating: isGitUpdating,
+        fetchError,
+      };
+    } catch (err: any) {
+      return {
+        supported: false,
+        message: err?.message || 'Git tidak tersedia di komputer ini.',
+      };
+    }
+  });
+
+  fastify.post('/api/system/git-update', async (_req, reply) => {
+    if (isGitUpdating) {
+      return reply.status(409).send({
+        success: false,
+        message: 'Proses update sedang berjalan, mohon tunggu...',
+      });
+    }
+
+    const gitRoot = resolveGitRoot();
+    if (!gitRoot) {
+      return reply.status(400).send({
+        success: false,
+        message: 'Repository Git tidak ditemukan.',
+      });
+    }
+
+    isGitUpdating = true;
+    try {
+      const branch = (await runGit(['rev-parse', '--abbrev-ref', 'HEAD'], gitRoot)).stdout || 'main';
+      const beforeCommit = (await runGit(['rev-parse', '--short', 'HEAD'], gitRoot)).stdout;
+
+      await runGit(['fetch', 'origin', branch], gitRoot, 30000);
+      const behindRaw = (await runGit(['rev-list', '--count', `HEAD..origin/${branch}`], gitRoot)).stdout;
+      const behindCount = parseInt(behindRaw, 10) || 0;
+
+      if (behindCount === 0) {
+        return {
+          success: true,
+          updated: false,
+          branch,
+          beforeCommit,
+          afterCommit: beforeCommit,
+          rebuilt: false,
+          restartRequired: false,
+          message: 'Repository sudah versi terbaru.',
+        };
+      }
+
+      try {
+        await runGit(['pull', '--ff-only', 'origin', branch], gitRoot, 60000);
+      } catch (err: any) {
+        return reply.status(409).send({
+          success: false,
+          message: 'Gagal menarik update (ada konflik dengan perubahan lokal atau gagal terhubung ke GitHub).',
+          detail: err?.stderr?.trim() || err?.message,
+        });
+      }
+
+      const afterCommit = (await runGit(['rev-parse', '--short', 'HEAD'], gitRoot)).stdout;
+      const latestMessage = (await runGit(['log', '-1', '--pretty=%s', 'HEAD'], gitRoot)).stdout;
+      const changedFilesRaw = (await runGit(['diff', '--name-only', beforeCommit, afterCommit], gitRoot)).stdout;
+      const changedFiles = changedFilesRaw
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      const backendDir = fs.existsSync(path.join(gitRoot, 'Backend API/package.json'))
+        ? path.join(gitRoot, 'Backend API')
+        : gitRoot;
+
+      const depsChanged = changedFiles.some(
+        (file) => /Backend API\/package(-lock)?\.json$/i.test(file) || /^package(-lock)?\.json$/i.test(file)
+      );
+      if (depsChanged) {
+        await runNpm(['install'], backendDir, 180000);
+      }
+
+      const backendCodeChanged = changedFiles.some((file) =>
+        /(?:^Backend API\/|^)(src\/|package\.json$|tsconfig\.json$)/i.test(file)
+      );
+      let rebuilt = false;
+      let restartRequired = false;
+      if (backendCodeChanged) {
+        await runNpm(['run', 'build'], backendDir, 120000);
+        rebuilt = true;
+        restartRequired = true;
+      }
+
+      return {
+        success: true,
+        updated: beforeCommit !== afterCommit,
+        branch,
+        beforeCommit,
+        afterCommit,
+        latestMessage,
+        rebuilt,
+        restartRequired,
+        message: restartRequired
+          ? `Berhasil update (${beforeCommit} -> ${afterCommit}) & rebuild backend. Restart server agar perubahan backend aktif.`
+          : `Berhasil update (${beforeCommit} -> ${afterCommit}). Langsung aktif, silakan refresh browser.`,
+      };
+    } catch (err: any) {
+      return reply.status(500).send({
+        success: false,
+        message: err?.message || 'Terjadi kesalahan saat memperbarui repository.',
+      });
+    } finally {
+      isGitUpdating = false;
+    }
+  });
 
   // Serve releases.ini to Android TV & Mobile
   fastify.get('/api/update/releases.ini', async (_req, reply) => {
