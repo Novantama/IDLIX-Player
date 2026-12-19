@@ -675,6 +675,7 @@
     let currentStreamUrl = '';
     let playbackSessionId = 0;
     let currentResolveAbort = null;
+    let streamLoadTimer = null;
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -861,6 +862,10 @@
     }
 
     function resetVideoPlayer() {
+      if (streamLoadTimer) {
+        clearTimeout(streamLoadTimer);
+        streamLoadTimer = null;
+      }
       const video = document.getElementById('videoElement');
       if (hlsInstance) {
         hlsInstance.destroy();
@@ -979,13 +984,32 @@
 
         // Load Subtitles via CORS + SRT->WebVTT proxy before attaching video
         if (data.subtitles && Array.isArray(data.subtitles)) {
+          let masterUrlObj = null;
+          try {
+            masterUrlObj = new URL(data.hlsMasterUrl);
+          } catch (_) {}
+
           data.subtitles.forEach((sub, idx) => {
             if (!sub?.path) return;
+            let resolvedSubPath = sub.path;
+            if (masterUrlObj && masterUrlObj.search && /^https?:\/\//i.test(resolvedSubPath)) {
+              try {
+                const subUrlObj = new URL(resolvedSubPath);
+                if (subUrlObj.host === masterUrlObj.host) {
+                  masterUrlObj.searchParams.forEach((val, key) => {
+                    if (!subUrlObj.searchParams.has(key)) {
+                      subUrlObj.searchParams.set(key, val);
+                    }
+                  });
+                  resolvedSubPath = subUrlObj.toString();
+                }
+              } catch (_) {}
+            }
             const track = document.createElement('track');
             track.kind = 'subtitles';
             track.label = sub.label || sub.lang || `Subtitle ${idx + 1}`;
             track.srclang = sub.lang || 'id';
-            track.src = `/api/proxy/subtitle?url=${encodeURIComponent(sub.path)}`;
+            track.src = `/api/proxy/subtitle?url=${encodeURIComponent(resolvedSubPath)}`;
             const isIndo = sub.lang === 'id' || sub.lang === 'ind' || sub.label?.toLowerCase().includes('indo');
             if (isIndo || idx === 0) {
               track.default = true;
@@ -994,7 +1018,15 @@
           });
         }
 
+        const clearStreamLoadTimer = () => {
+          if (streamLoadTimer) {
+            clearTimeout(streamLoadTimer);
+            streamLoadTimer = null;
+          }
+        };
+
         const showRetryError = (msg) => {
+          clearStreamLoadTimer();
           loading.style.display = 'flex';
           badge.textContent = 'Error';
           badge.style.color = '#ef4444';
@@ -1011,6 +1043,27 @@
           retryBtn.addEventListener('click', () => playEpisodeStream(contentId, streamTitle, contentType, slug));
           statusText.appendChild(retryBtn);
         };
+
+        let playbackStarted = false;
+        const markPlaybackReady = () => {
+          if (mySession !== playbackSessionId || playbackStarted) return;
+          playbackStarted = true;
+          clearStreamLoadTimer();
+          loading.style.display = 'none';
+          badge.textContent = 'Memutar';
+          badge.style.color = '#4ade80';
+          enableDefaultTrack();
+          video.play().catch(() => {});
+        };
+
+        streamLoadTimer = setTimeout(() => {
+          if (mySession !== playbackSessionId || playbackStarted) return;
+          if (hlsInstance) {
+            hlsInstance.destroy();
+            hlsInstance = null;
+          }
+          showRetryError('Waktu tunggu habis saat memuat video stream HLS. Silakan coba lagi.');
+        }, 35000);
 
         const enableDefaultTrack = () => {
           if (!video.textTracks || video.textTracks.length === 0) return;
@@ -1029,7 +1082,8 @@
         };
 
         // Load HLS video through local proxy
-        if (Hls.isSupported()) {
+        if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+          let manifestRecoveryAttempts = 0;
           let mediaRecoveryAttempts = 0;
           let networkRecoveryAttempts = 0;
 
@@ -1044,16 +1098,38 @@
           hlsInstance.loadSource(proxiedHlsUrl);
           hlsInstance.attachMedia(video);
           hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-            if (mySession !== playbackSessionId) return;
-            loading.style.display = 'none';
-            badge.textContent = 'Memutar';
-            badge.style.color = '#4ade80';
-            enableDefaultTrack();
-            video.play().catch(() => {});
+            markPlaybackReady();
           });
           hlsInstance.on(Hls.Events.ERROR, (_event, err) => {
             if (mySession !== playbackSessionId || !err.fatal) return;
             console.warn('[HLS Error]', err.type, err.details, err.response?.code);
+
+            const isManifestError =
+              err.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
+              err.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
+              err.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR ||
+              err.details === Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR;
+
+            if (isManifestError) {
+              const canRetryLoadSource =
+                (err.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
+                  err.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT) &&
+                manifestRecoveryAttempts < 1;
+              if (canRetryLoadSource) {
+                manifestRecoveryAttempts += 1;
+                hlsInstance.loadSource(proxiedHlsUrl);
+                return;
+              }
+              clearStreamLoadTimer();
+              if (hlsInstance) {
+                hlsInstance.destroy();
+                hlsInstance = null;
+              }
+              const codeHint = err.response?.code ? ` (HTTP ${err.response.code})` : '';
+              showRetryError(`Gagal memuat video stream HLS${codeHint}: ${err.details || 'manifest error'}`);
+              return;
+            }
+
             if (err.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryAttempts < 2) {
               mediaRecoveryAttempts += 1;
               hlsInstance.recoverMediaError();
@@ -1064,6 +1140,7 @@
               hlsInstance.startLoad();
               return;
             }
+            clearStreamLoadTimer();
             const codeHint = err.response?.code ? ` (HTTP ${err.response.code})` : '';
             showRetryError(`Gagal memuat video stream HLS${codeHint}: ${err.details || 'kesalahan jaringan'}`);
           });
@@ -1071,14 +1148,18 @@
           // Safari native HLS
           video.src = proxiedHlsUrl;
           video.addEventListener('loadedmetadata', () => {
+            markPlaybackReady();
+          }, { once: true });
+          video.addEventListener('canplay', () => {
+            markPlaybackReady();
+          }, { once: true });
+          video.addEventListener('error', () => {
             if (mySession !== playbackSessionId) return;
-            loading.style.display = 'none';
-            badge.textContent = 'Memutar';
-            badge.style.color = '#4ade80';
-            enableDefaultTrack();
-            video.play().catch(() => {});
+            clearStreamLoadTimer();
+            showRetryError('Gagal memuat video stream di browser (Safari HLS error).');
           }, { once: true });
         } else {
+          clearStreamLoadTimer();
           statusText.textContent = 'Browser Anda tidak mendukung pemutaran HLS streaming.';
         }
 
@@ -1172,6 +1253,10 @@
     // Close Player
     function closePlayer() {
       playbackSessionId += 1;
+      if (streamLoadTimer) {
+        clearTimeout(streamLoadTimer);
+        streamLoadTimer = null;
+      }
       if (currentResolveAbort) {
         currentResolveAbort.abort();
         currentResolveAbort = null;

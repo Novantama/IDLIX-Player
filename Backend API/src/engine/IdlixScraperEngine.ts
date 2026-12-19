@@ -169,6 +169,46 @@ export class IdlixScraperEngine {
     };
   }
 
+  public extractDidFromGateToken(gateToken: string): string | undefined {
+    try {
+      const rawP0 = gateToken.split('.')[0];
+      if (!rawP0) return undefined;
+      const decodedP0 = Buffer.from(rawP0, 'base64url').toString('utf-8');
+      const didMatch = /"owner":"d:([^"]+)"/.exec(decodedP0);
+      return didMatch?.[1] || undefined;
+    } catch (_) {
+      return undefined;
+    }
+  }
+
+  public async setDidCookie(did?: string): Promise<void> {
+    if (!did) return;
+    await this.init();
+    if (!this.page || this.page.isClosed()) return;
+    try {
+      const target = new URL(this.baseUrl);
+      if (typeof this.page.setCookie === 'function') {
+        await this.page.setCookie({
+          name: 'did',
+          value: did,
+          domain: target.hostname,
+          path: '/',
+          secure: target.protocol === 'https:',
+        });
+      } else {
+        await this.page.evaluate(
+          (cookieVal: string, isSecure: boolean) => {
+            document.cookie = `did=${cookieVal}; path=/${isSecure ? '; Secure' : ''}`;
+          },
+          did,
+          target.protocol === 'https:'
+        );
+      }
+    } catch (err: any) {
+      console.warn(`[ScraperEngine] Failed to set did cookie: ${err?.message || err}`);
+    }
+  }
+
   public async ensureAuthenticated(force = false): Promise<boolean> {
     if (this.isLoggedIn && !force) {
       return true;
@@ -309,6 +349,12 @@ export class IdlixScraperEngine {
     }
 
     const { method = 'GET', body, headers = {}, retryOnCf = true } = options;
+    const sanitizedHeaders: Record<string, string> = {};
+    for (const [key, value] of Object.entries(headers)) {
+      if (key.toLowerCase() !== 'cookie') {
+        sanitizedHeaders[key] = value;
+      }
+    }
     let url = endpoint;
     if (endpoint.startsWith('http')) {
       try {
@@ -332,6 +378,7 @@ export class IdlixScraperEngine {
           try {
             const res = await fetch(fetchUrl, {
               method: fetchMethod,
+              credentials: 'include',
               headers: {
                 Accept: 'application/json, text/plain, */*',
                 'Content-Type': 'application/json',
@@ -364,7 +411,7 @@ export class IdlixScraperEngine {
         url,
         method,
         body,
-        headers
+        sanitizedHeaders
       );
 
       if (result.error) {
@@ -509,66 +556,104 @@ export class IdlixScraperEngine {
       }
     }
 
-    // Step 1: Get play-info (gateToken + countdown)
-    let playInfoRes = await this.executeFetch(`/api/watch/play-info/${targetType}/${targetId}`);
-    if (playInfoRes.status === 401 || playInfoRes.status === 403) {
-      console.warn(`[ScraperEngine] play-info returned ${playInfoRes.status}, re-authenticating...`);
-      await this.ensureAuthenticated(true);
-      playInfoRes = await this.executeFetch(`/api/watch/play-info/${targetType}/${targetId}`);
-    }
-    const playInfo = playInfoRes.data;
-    if (!playInfo?.gateToken) {
-      const errDetail = playInfo?.error || playInfo?.message || `status ${playInfoRes.status}`;
-      throw new Error(`Failed to obtain playback gate token from provider (${errDetail})`);
-    }
-
-    // Extract device ID (did) from gateToken payload
-    let didCookie: string | undefined;
-    try {
-      const rawP0 = playInfo.gateToken.split('.')[0];
-      const decodedP0 = Buffer.from(rawP0, 'base64').toString('utf-8');
-      const didMatch = /"owner":"d:([^"]+)"/.exec(decodedP0);
-      if (didMatch?.[1]) {
-        didCookie = `did=${didMatch[1]}`;
-      }
-    } catch (_) {}
-
-    // Step 2: Handle unlock countdown
-    const serverNow = playInfo.serverNow || Date.now();
-    const unlockAt = playInfo.unlockAt || serverNow + 15000;
-    const waitMs = Math.max(0, unlockAt - serverNow);
-
-    if (waitMs > 0) {
-      console.log(`[ScraperEngine] Synchronizing with provider countdown (${Math.round(waitMs / 1000)}s)...`);
-      await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs + 500, 30000)));
-    }
-
-    // Step 3: Claim session
+    // Steps 1-3 wrapped in a 2-pass loop so session re-auth fetches a fresh play-info & gateToken
     let claimRes: any = null;
-    for (let attempt = 1; attempt <= 15; attempt++) {
-      try {
-        const claimResp = await this.executeFetch('/api/watch/session/claim', {
-          method: 'POST',
-          body: { gateToken: playInfo.gateToken },
-          headers: didCookie ? { Cookie: didCookie } : undefined,
-        });
+    let lastClaimStatus = 0;
+    let lastClaimDetail = '';
 
-        if (claimResp.status === 403 || claimResp.status === 401) {
-          console.warn(`[ScraperEngine] Claim received status ${claimResp.status}, refreshing user session...`);
-          this.isLoggedIn = false;
-          await this.ensureAuthenticated(true);
-        }
+    for (let sessionPass = 0; sessionPass < 2; sessionPass++) {
+      // Step 1: Get play-info (gateToken + countdown)
+      let playInfoRes = await this.executeFetch(`/api/watch/play-info/${targetType}/${targetId}`);
+      if (playInfoRes.status === 401 || playInfoRes.status === 403) {
+        console.warn(`[ScraperEngine] play-info returned ${playInfoRes.status}, re-authenticating...`);
+        await this.ensureAuthenticated(true);
+        playInfoRes = await this.executeFetch(`/api/watch/play-info/${targetType}/${targetId}`);
+      }
+      const playInfo = playInfoRes.data;
+      if (!playInfo?.gateToken) {
+        const errDetail = playInfo?.error || playInfo?.message || `status ${playInfoRes.status}`;
+        throw new Error(`Failed to obtain playback gate token from provider (${errDetail})`);
+      }
 
-        if (claimResp.data?.claim && (!claimResp.data?.kind || claimResp.data?.kind === 'pentos')) {
-          claimRes = claimResp.data;
-          break;
+      // Extract device ID (did) from gateToken payload and set it in Chromium cookie jar
+      const did = this.extractDidFromGateToken(playInfo.gateToken);
+      if (did) {
+        await this.setDidCookie(did);
+      }
+
+      // Step 2: Handle unlock countdown
+      const serverNow = playInfo.serverNow || Date.now();
+      const unlockAt = playInfo.unlockAt || serverNow + 15000;
+      const waitMs = Math.max(0, unlockAt - serverNow);
+
+      if (waitMs > 0) {
+        console.log(`[ScraperEngine] Synchronizing with provider countdown (${Math.round(waitMs / 1000)}s)...`);
+        await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs + 500, 45000)));
+      }
+
+      // Step 3: Claim session
+      let needsFreshSession = false;
+      for (let attempt = 1; attempt <= 15; attempt++) {
+        try {
+          const claimResp = await this.executeFetch('/api/watch/session/claim', {
+            method: 'POST',
+            body: { gateToken: playInfo.gateToken },
+          });
+
+          lastClaimStatus = claimResp.status;
+          const respDetail =
+            claimResp.data && typeof claimResp.data === 'object'
+              ? claimResp.data.error || claimResp.data.message || claimResp.data.kind || ''
+              : typeof claimResp.data === 'string'
+                ? claimResp.data.slice(0, 120)
+                : '';
+
+          if (claimResp.status === 403 || claimResp.status === 401) {
+            lastClaimDetail = respDetail || `HTTP ${claimResp.status}`;
+            console.warn(`[ScraperEngine] Claim received status ${claimResp.status} (pass ${sessionPass + 1}, attempt ${attempt}), refreshing user session...`);
+            this.isLoggedIn = false;
+            await this.ensureAuthenticated(true);
+            if (sessionPass === 0) {
+              needsFreshSession = true;
+              break;
+            }
+          }
+
+          if (claimResp.data?.claim && (!claimResp.data?.kind || claimResp.data?.kind === 'pentos')) {
+            claimRes = claimResp.data;
+            break;
+          }
+
+          if (respDetail) {
+            lastClaimDetail = respDetail;
+          } else if (claimResp.status !== 200) {
+            lastClaimDetail = `HTTP ${claimResp.status}`;
+          }
+
+          if (attempt === 1 || attempt === 15) {
+            console.warn(`[ScraperEngine] Claim not ready (pass ${sessionPass + 1}, attempt ${attempt}/15): status=${claimResp.status}, detail=${lastClaimDetail || 'empty response'}`);
+          }
+        } catch (err: any) {
+          lastClaimDetail = err?.message || 'claim request error';
+          if (attempt === 1 || attempt === 15) {
+            console.warn(`[ScraperEngine] Claim error (pass ${sessionPass + 1}, attempt ${attempt}/15): ${lastClaimDetail}`);
+          }
         }
-      } catch (_) {}
-      await new Promise((r) => setTimeout(r, 600));
+        await new Promise((r) => setTimeout(r, 600));
+      }
+
+      if (claimRes?.claim) {
+        break;
+      }
+      if (!needsFreshSession) {
+        break;
+      }
     }
 
     if (!claimRes?.claim) {
-      throw new Error('Failed to claim playback session from provider');
+      throw new Error(
+        `Failed to claim playback session from provider (${lastClaimDetail || `status ${lastClaimStatus || 'unknown'}`})`
+      );
     }
 
     // Step 4: Redeem HLS master playlist from Majorplay CDN

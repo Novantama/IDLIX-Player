@@ -218,29 +218,25 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
 
     await engine.ensureAuthenticated();
 
-    let didCookie: string | undefined;
-    try {
-      const rawP0 = gateToken.split('.')[0];
-      const decodedP0 = Buffer.from(rawP0, 'base64').toString('utf-8');
-      const didMatch = /"owner":"d:([^"]+)"/.exec(decodedP0);
-      if (didMatch?.[1]) {
-        didCookie = `did=${didMatch[1]}`;
-      }
-    } catch (_) {}
+    const did = engine.extractDidFromGateToken(gateToken);
+    if (did) {
+      await engine.setDidCookie(did);
+    }
 
     let result = await engine.executeFetch('/api/watch/session/claim', {
       method: 'POST',
       body: { gateToken },
-      headers: didCookie ? { Cookie: didCookie } : undefined,
     });
 
     if (result.status === 403 || result.status === 401) {
       req.log.warn(`[API] Claim returned ${result.status}, re-authenticating...`);
       await engine.ensureAuthenticated(true);
+      if (did) {
+        await engine.setDidCookie(did);
+      }
       result = await engine.executeFetch('/api/watch/session/claim', {
         method: 'POST',
         body: { gateToken },
-        headers: didCookie ? { Cookie: didCookie } : undefined,
       });
     }
 
@@ -343,11 +339,19 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
         signal: AbortSignal.timeout(25000),
       });
 
-      // Some CDNs reject cross-origin Origin or prefer same-origin Referer
+      // Some CDNs reject cross-origin Origin or prefer same-origin / legacy idlix Referer
       if (upstreamRes.status === 403) {
         const selfReferer = `${new URL(targetUrl).origin}/`;
         upstreamRes = await fetch(targetUrl, {
           headers: buildHeaders(selfReferer, false),
+          redirect: 'follow',
+          signal: AbortSignal.timeout(25000),
+        });
+      }
+
+      if (upstreamRes.status === 403 && referer !== 'https://z2.idlixku.com/') {
+        upstreamRes = await fetch(targetUrl, {
+          headers: buildHeaders('https://z2.idlixku.com/', true),
           redirect: 'follow',
           signal: AbortSignal.timeout(25000),
         });
@@ -362,32 +366,68 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       const pathname = new URL(finalUrl).pathname.toLowerCase();
       const isPlaylistByHeader =
         pathname.endsWith('.m3u8') ||
+        pathname.endsWith('.m3u') ||
         contentType.includes('mpegurl') ||
         contentType.includes('vnd.apple.mpegurl');
+      const isDefinitelyBinaryMedia =
+        contentType.startsWith('video/') ||
+        contentType.startsWith('audio/') ||
+        /\.(ts|m4s|mp4|aac|mp3)$/.test(pathname);
 
-      let bodyBuffer: Buffer | null = null;
       let looksLikeM3u8 = isPlaylistByHeader;
+      let bodyReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+      const initialChunks: Uint8Array[] = [];
+      let initialLen = 0;
 
-      if (!looksLikeM3u8 && (contentType.startsWith('text/') || pathname.endsWith('.txt') || !pathname.includes('.'))) {
-        bodyBuffer = Buffer.from(await upstreamRes.arrayBuffer());
-        const head = bodyBuffer.subarray(0, 16).toString('utf-8').trimStart();
+      if (!looksLikeM3u8 && !isDefinitelyBinaryMedia && upstreamRes.body) {
+        bodyReader = upstreamRes.body.getReader();
+        while (initialLen < 32) {
+          const { done, value } = await bodyReader.read();
+          if (done) break;
+          if (value && value.byteLength > 0) {
+            initialChunks.push(value);
+            initialLen += value.byteLength;
+          }
+        }
+        const head = Buffer.concat(initialChunks)
+          .subarray(0, 64)
+          .toString('utf-8')
+          .replace(/^\uFEFF/, '')
+          .trimStart();
         if (head.startsWith('#EXTM3U')) {
           looksLikeM3u8 = true;
         }
       }
 
       if (looksLikeM3u8) {
-        const playlistText = bodyBuffer
-          ? bodyBuffer.toString('utf-8')
-          : await upstreamRes.text();
+        let playlistText = '';
+        if (bodyReader) {
+          try {
+            while (true) {
+              const { done, value } = await bodyReader.read();
+              if (done) break;
+              if (value && value.byteLength > 0) {
+                initialChunks.push(value);
+              }
+            }
+          } finally {
+            bodyReader.releaseLock();
+            bodyReader = null;
+          }
+          playlistText = Buffer.concat(initialChunks).toString('utf-8');
+        } else {
+          playlistText = await upstreamRes.text();
+        }
 
-        const parentToken = new URL(finalUrl).searchParams.get('t');
+        const parentParams = new URL(finalUrl).searchParams;
         const rewriteUri = (rawUri: string): string => {
           try {
             const resolved = new URL(rawUri, finalUrl);
-            if (parentToken && !resolved.searchParams.has('t')) {
-              resolved.searchParams.set('t', parentToken);
-            }
+            parentParams.forEach((value, key) => {
+              if (!resolved.searchParams.has(key)) {
+                resolved.searchParams.set(key, value);
+              }
+            });
             return `/api/proxy/hls?url=${encodeURIComponent(resolved.toString())}&ref=${encodeURIComponent(referer)}`;
           } catch (_) {
             return rawUri;
@@ -422,8 +462,26 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
         if (val) reply.header(h, val);
       }
 
-      if (bodyBuffer) {
-        return reply.status(upstreamRes.status).send(bodyBuffer);
+      if (bodyReader) {
+        const reader = bodyReader;
+        const prefetched = initialChunks;
+        async function* streamWithPrefix() {
+          try {
+            for (const chunk of prefetched) {
+              yield chunk;
+            }
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value && value.byteLength > 0) {
+                yield value;
+              }
+            }
+          } finally {
+            reader.releaseLock();
+          }
+        }
+        return reply.status(upstreamRes.status).send(Readable.from(streamWithPrefix()));
       }
       if (upstreamRes.body) {
         return reply.status(upstreamRes.status).send(Readable.fromWeb(upstreamRes.body as any));
@@ -455,16 +513,31 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     }
 
     try {
-      const subRes = await fetch(targetUrl, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-          Accept: 'text/vtt, text/plain, */*',
-          Referer: `${activeOrigin}/`,
-        },
+      const subHeaders: Record<string, string> = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'text/vtt, text/plain, */*',
+        Referer: `${activeOrigin}/`,
+        Origin: activeOrigin,
+      };
+      let subRes = await fetch(targetUrl, {
+        headers: subHeaders,
         redirect: 'follow',
         signal: AbortSignal.timeout(15000),
       });
+
+      if (subRes.status === 403) {
+        const selfOrigin = new URL(targetUrl).origin;
+        subRes = await fetch(targetUrl, {
+          headers: {
+            'User-Agent': subHeaders['User-Agent'],
+            Accept: subHeaders.Accept,
+            Referer: `${selfOrigin}/`,
+          },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(15000),
+        });
+      }
 
       if (!subRes.ok) {
         return reply.status(subRes.status).send({ error: `Upstream subtitle returned ${subRes.status}` });
