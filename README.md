@@ -1,331 +1,259 @@
-# 🎬 IDLIX Player: Android TV & Android Mobile
+<div align="center">
 
-<p align="center">
-  <img src="app-tv/src/main/res/drawable/idlix_logo.png" alt="IDLIX Player Logo" width="160" />
-</p>
+<img src="app-tv/src/main/res/drawable/idlix_logo.png" alt="IDLIX Player Logo" width="140" />
 
-<p align="center">
-  <strong>Aplikasi Streaming Native Modern untuk Android TV & Android Mobile</strong><br>
-  Didukung oleh Fastify Media Gateway, Sistem Auto-Update Hybrid, dan Integrasi Subtitle Multi-Bahasa.
-</p>
+# IDLIX Player
 
-<p align="center">
-  <a href="https://github.com/Novantama/IDLIX-Player"><img src="https://img.shields.io/badge/GitHub-Novantama%2FIDLIX--Player-blue?style=for-the-badge&logo=github" alt="GitHub Repository" /></a>
+**Nonton film & serial di Android TV dan HP seperti layanan streaming premium — tanpa iklan web, tanpa buffering browser, dan bisa ditonton offline.**
+
+Native Android TV (Leanback + D-Pad) & Android Mobile (Material 3 + Offline HLS), terhubung otomatis ke Fastify Media Gateway di laptop, Raspberry Pi, atau VPS Anda.
+
+<p>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.15-e50914?style=for-the-badge&logo=github" alt="Latest Release v1.0.15" /></a>
   <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-Android%20TV%20%7C%20Mobile-brightgreen?style=for-the-badge&logo=android" alt="Platforms" /></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20Compose-purple?style=for-the-badge&logo=kotlin" alt="Kotlin" /></a>
-  <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Backend-Fastify%20TypeScript-orange?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
-  <a href="https://github.com/Novantama/IDLIX-Player/actions"><img src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions%20JDK%2021-success?style=for-the-badge&logo=githubactions" alt="Build APKs" /></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin Compose" /></a>
+  <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Backend-Fastify%20TS-orange?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/actions"><img src="https://img.shields.io/badge/Build-GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions" alt="CI Build" /></a>
 </p>
 
----
+<br />
 
-### 🚀 Tautan Cepat (Quick Links)
+[**Unduh APK TV (v1.0.15)**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-TV-Modified.Auto-Detect.apk) &nbsp;•&nbsp;
+[**Unduh APK Mobile (v1.0.15)**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-Mobile-Modified.Auto-Detect.apk) &nbsp;•&nbsp;
+[**Semua Rilis**](https://github.com/Novantama/IDLIX-Player/releases) &nbsp;•&nbsp;
+[**Panduan TV**](docs/PANDUAN_INSTALASI_TV.md) &nbsp;•&nbsp;
+[**Panduan Linux / VPS**](docs/PANDUAN_LINUX.md)
 
-| 📺 Android TV APK | 📱 Mobile HP APK | 💻 Web Dashboard | 🐧 Panduan Linux | 📜 Panduan TV |
-| :---: | :---: | :---: | :---: | :---: |
-| [**Download v1.0.12 TV**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.12/IDLIX-TV-Modified.Auto-Detect.apk) | [**Download v1.0.12 Mobile**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.12/IDLIX-Mobile-Modified.Auto-Detect.apk) | [**http://localhost:5376**](http://localhost:5376) | [**Buka Panduan Linux**](docs/PANDUAN_LINUX.md) | [**Panduan Pasang TV**](docs/PANDUAN_INSTALASI_TV.md) |
-
----
-
-## 📑 Daftar Isi
-- [💡 Tentang Proyek](#-tentang-proyek)
-- [📦 Status Rilis & Download APK](#-status-rilis--download-apk)
-- [🏗️ Arsitektur Sistem](#️-arsitektur-sistem)
-- [🌟 Fitur-Fitur Utama](#-fitur-fitur-utama)
-  - [🎬 Pemutaran Native HLS 1080p & Subtitle Bahasa Indonesia](#-pemutaran-native-hls-1080p--subtitle-bahasa-indonesia)
-  - [🔄 Sistem Auto-Update Otomatis (LAN + GitHub)](#-sistem-auto-update-otomatis-lan--github)
-  - [🔍 1-Click Auto-Detect Server](#-1-click-auto-detect-server)
-  - [📺 Fitur Android TV Client (`app-tv`)](#-fitur-android-tv-client-app-tv)
-  - [📱 Fitur Android Mobile Client (`app-mobile`)](#-fitur-android-mobile-client-app-mobile)
-  - [💻 Backend API & Web Player Bawaan](#-backend-api--web-player-bawaan)
-- [🚀 Panduan Penggunaan Cepat](#-panduan-penggunaan-cepat)
-- [📁 Struktur Direktori](#-struktur-direktori)
-- [🛠️ Panduan Build & Kompilasi](#️-panduan-build--kompilasi)
-- [❓ FAQ & Troubleshooting](#-faq--troubleshooting)
-- [🔒 Keamanan & Lisensi](#-keamanan--lisensi)
+</div>
 
 ---
 
-## 💡 Tentang Proyek
+## Kenapa IDLIX Player?
 
-**IDLIX Player** adalah aplikasi streaming film dan serial TV *native* Android berkinerja tinggi yang dibangun untuk dua jenis layar utama:
-1. **Android TV / Google TV**: Antarmuka 10-foot Leanback yang dioptimalkan untuk navigasi remote D-Pad, pemutaran video HLS hardware-accelerated (`MediaCodec`), dan billboard sinematik.
-2. **Android Smartphone & Tablet**: Antarmuka responsif Material 3 dengan kontrol sentuh cerdas (*swipe gestures*, *double-tap seek*), mode pemutar ganda (*inline-to-fullscreen*), dan *Picture-in-Picture (PiP)*.
+Menonton lewat browser di TV atau HP sering menyebalkan: popup iklan, navigasi remote kaku, subtitle berantakan, dan tidak bisa disimpan untuk perjalanan. **IDLIX Player** mengganti semua itu dengan dua aplikasi native yang memang dirancang untuk layarnya masing-masing.
 
-Kedua aplikasi didukung oleh **Backend Media Gateway & Proxy Service** berbasis Fastify TypeScript yang bertindak sebagai jembatan media lokal berkecepatan tinggi, mengelola katalog film dan serial, serta menyajikan stream *HLS master playlist* dan subtitle Bahasa Indonesia secara mulus ke ExoPlayer di aplikasi Android.
+| Kebutuhan | Browser Biasa | IDLIX Player |
+| :--- | :--- | :--- |
+| **Navigasi di TV** | Kursor mouse lambat & sulit diklik | **Native Leanback D-Pad** + Channel & Watch Next di beranda TV |
+| **Performa Video** | Berat di WebView / browser | **Media3 ExoPlayer** dengan hardware decoding (`MediaCodec`) |
+| **Kecepatan Putar** | Tidak selalu tersedia | **Playback Speed 0.5x / 1x / 2x** di TV & Mobile |
+| **Nonton Tanpa Internet** | Tidak bisa | **Unduhan Offline HLS** di Mobile (kualitas terbaik + subtitle lokal) |
+| **Subtitle Indonesia** | Kadang hilang / tidak sinkron | **Auto-load `.vtt`**, pencarian **SubDL**, & editor posisi subtitle |
+| **Koneksi ke Server** | Ketik IP & port manual | **1-Click Auto-Detect Server** di jaringan Wi-Fi lokal |
+| **Pembaruan Aplikasi** | Cari & unduh ulang manual | **Auto-Update Hybrid** (jalur cepat LAN + fallback GitHub Releases) |
 
 ---
 
-## 📦 Status Rilis & Download APK
+## Unduh & Rilis Terbaru
 
-Semua paket installer APK siap pasang telah tersedia langsung di direktori [`APK_Installers/`](APK_Installers/):
+Semua file installer terbaru tersedia di [GitHub Releases](https://github.com/Novantama/IDLIX-Player/releases/latest):
 
-| Platform | Versi | File APK | Ukuran | Status |
+| Platform | Versi | File Installer | Ukuran | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| 📺 **Android TV / Google TV** | **v1.0.12** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.12/IDLIX-TV-Modified.Auto-Detect.apk) | ~22.1 MB | ![Status](https://img.shields.io/badge/Release-Active-success) |
-| 📱 **Android Mobile (HP/Tablet)** | **v1.0.12** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.12/IDLIX-Mobile-Modified.Auto-Detect.apk) | ~23.2 MB | ![Status](https://img.shields.io/badge/Release-Active-success) |
-| ⚡ **Backend API Server** | **v1.0.1** | [`Backend API/`](Backend%20API/) | - | ![Status](https://img.shields.io/badge/Service-Ready-blue) |
+| **Android TV / Google TV** | **v1.0.15** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-TV-Modified.Auto-Detect.apk) | 22,1 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.15-success) |
+| **Android Mobile (HP / Tablet)** | **v1.0.15** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-Mobile-Modified.Auto-Detect.apk) | 23,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.15-success) |
+| **Backend API Gateway** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
-> 💡 **Unduh Langsung dari HP / TV**: Anda juga dapat mengunduh installer APK langsung melalui tautan raw GitHub pada file [`releases.ini`](releases.ini).
+> **Info:** Metadata versi dan tautan unduhan otomatis dibaca dari [`releases.ini`](releases.ini). Jika Anda sudah memasang versi sebelumnya, cukup buka **Pengaturan → Cek Update** langsung dari aplikasi.
 
 ---
 
-## 🏗️ Arsitektur Sistem
+## Yang Baru
 
-Berikut diagram alur kerja komunikasi antara aplikasi klien, gateway server lokal, dan penyedia konten:
+- **v1.0.15 — Offline Download HLS (Mobile)**
+  - Unduh film dan episode serial dalam kualitas terbaik langsung ke penyimpanan internal aplikasi, lengkap dengan **subtitle lokal dan poster**.
+  - Unduhan berjalan lewat **foreground service** dengan notifikasi progres yang mendukung **Jeda / Batal** dan otomatis melanjutkan dari segmen terakhir jika terputus.
+  - Tab baru **Unduhan Offline** di menu **Library** dengan ringkasan pemakaian ruang, kontrol jeda/lanjut/hapus, dan tombol **Hapus Semua**.
+  - **Player Offline layar penuh** tanpa butuh koneksi internet maupun server backend (posisi tontonan dan Playback Speed tetap tersimpan).
+- **v1.0.14 — Playback Speed & Tampilan Player TV**
+  - Tambah pengaturan **Playback Speed (0.5x / 1x / 2x)** di Android TV (panel samping ramah remote) dan Mobile (tombol cepat + bottom sheet).
+  - Kontrol player TV dipindahkan ke baris bawah agar area video lebih lega, plus pembaruan ikon/badge **TV Channels & Watch Next**.
+- **v1.0.13 — Android TV Channels & Dashboard Update**
+  - Integrasi penuh **Android TV Channels**, baris **Watch Next**, dan **deep links** langsung dari layar utama TV.
+  - Tombol **cek & update satu klik** dari GitHub langsung di Web Dashboard, serta perbaikan proxy M3U8 dan error stall di Web Player.
+- **v1.0.11 – v1.0.12 — Akun Mobile & Audit Stabilitas**
+  - Dukungan **login akun IDLIX** langsung di Pengaturan Mobile dan perbaikan stabilitas lintas modul `core`, `app-mobile`, dan `app-tv`.
+
+---
+
+## Fitur Utama
+
+### Android TV Client (`app-tv`)
+- **Native Leanback & D-Pad Friendly**: Dirancang khusus untuk layar besar 10-foot, bebas WebView, mulus digerakkan pakai remote TV.
+- **TV Channels, Watch Next & Deep Links**: Film pilihan dan riwayat tontonan muncul langsung di beranda Android TV / Google TV.
+- **Player TV Bersih & Cepat**: Kontrol di baris bawah, hardware decoding `MediaCodec`, **Playback Speed 0.5x / 1x / 2x**, serta `Token Query Preserving` agar segmen HLS tetap stabil.
+- **Manajemen Subtitle Lengkap**: Subtitle Indonesia otomatis, pencarian manual via **SubDL**, dan kustomisasi tampilan/posisi subtitle.
+
+### Android Mobile Client (`app-mobile`)
+- **Material 3 & Edge-to-Edge**: Tampilan gelap modern yang rapi di berbagai ukuran layar dan notch.
+- **Unduhan Offline HLS**: Unduh untuk ditonton di pesawat, perjalanan, atau saat Wi-Fi mati—lengkap dengan tab khusus di Library dan player offline bebas jaringan.
+- **Dual-Mode Player + Picture-in-Picture**: Mulai inline 16:9 di halaman detail, geser ke fullscreen landscape, atau lanjutkan dalam mode floating **PiP** saat membuka aplikasi lain.
+- **Gesture Sentuh Praktis**: Double-tap kiri/kanan untuk mundur/maju 10 detik, geser vertikal kiri untuk kecerahan, dan kanan untuk volume.
+- **Login Akun & Riwayat Tontonan**: Sinkronisasi status akun langsung dari menu Pengaturan dan lanjutkan tontonan terakhir kapan saja.
+
+### Backend API Gateway & Web Player (`Backend API`)
+- **Live Dashboard (`http://localhost:5376`)**: Pantau status server, alamat IP jaringan lokal, dan cek pembaruan GitHub dalam satu klik.
+- **Integrated Web Player (`http://localhost:5376/player`)**: Ingin menonton langsung di laptop tanpa HP atau TV? Buka saja browser Anda.
+- **Auto-Detect LAN & Docker Ready**: Pemindaian paralel subnet lokal (`192.168.x.1..254:5376`) memudahkan perangkat klien terhubung tanpa setting manual, dan server siap dijalankan di Windows, Linux, Raspberry Pi, maupun VPS Docker.
+
+---
+
+## Arsitektur Sistem
 
 ```mermaid
 flowchart TD
     subgraph ClientDevices ["Perangkat Klien"]
-        TV["📺 Android TV (app-tv)<br>ExoPlayer + Leanback"]
-        Mobile["📱 Android Mobile (app-mobile)<br>ExoPlayer + Material 3"]
+        TV["Android TV (app-tv)<br>ExoPlayer + Leanback + Channels"]
+        Mobile["Android Mobile (app-mobile)<br>ExoPlayer + Material 3 + Offline Store"]
     end
 
-    subgraph LocalBackend ["Laptop / Komputer Lokal (Port 5376)"]
-        Server["⚡ Fastify Media Gateway<br>(1-JALANKAN-SERVER.bat)"]
-        Engine["⚙️ Media Session & Playback Engine"]
-        Cache["💾 In-Memory LRU Cache"]
-        EnvConfig["🔒 Local Environment Configuration"]
+    subgraph LocalBackend ["Laptop / PC / VPS (Port 5376)"]
+        Server["Fastify Media Gateway"]
+        Engine["Media Session & Playback Engine"]
+        Cache["In-Memory LRU Cache"]
+        WebUI["Dashboard & Web Player (/player)"]
     end
 
     subgraph MediaProviders ["Penyedia Media & Layanan"]
-        Catalog["🌐 IDLIX Media Services<br>(Katalog Film & Serial)"]
-        CDN["🎬 CDN Media Network<br>(HLS Video Stream & .vtt Subtitles)"]
-        SubDL["💬 SubDL Subtitle API<br>(Subtitle Indonesia Eksternal)"]
+        Catalog["IDLIX Media Services"]
+        CDN["CDN HLS Stream & Subtitles"]
+        SubDL["SubDL Subtitle API"]
     end
 
     TV -->|"1. Auto-Detect Server (Port 5376)"| Server
     Mobile -->|"1. Auto-Detect Server (Port 5376)"| Server
 
     Server <--> Cache
-    Server <--> EnvConfig
     Server <--> Engine
+    Server --- WebUI
 
-    Engine -->|"2. Query Content & Catalogs"| Catalog
-    Engine -->|"3. Synchronize Media Session"| Catalog
-    Engine -->|"4. Resolve Master Playlist"| Catalog
-    
-    Server -->|"5. Return HLS Stream URL + Subtitles"| TV
-    Server -->|"5. Return HLS Stream URL + Subtitles"| Mobile
+    Engine -->|"2. Query Katalog & Resolve HLS"| Catalog
+    Server -->|"3. Return Master Playlist + Subtitle"| TV
+    Server -->|"3. Return Master Playlist + Subtitle"| Mobile
 
-    TV -.->|"Direct HLS Video Playback"| CDN
-    Mobile -.->|"Direct HLS Video Playback"| CDN
-    TV -.->|"Subtitle Search (Optional)"| SubDL
-    Mobile -.->|"Subtitle Search (Optional)"| SubDL
+    TV -.->|"Streaming HLS"| CDN
+    Mobile -.->|"Streaming / Unduh Segmen HLS Offline"| CDN
+    TV -.->|"Cari Subtitle (Opsional)"| SubDL
+    Mobile -.->|"Cari Subtitle (Opsional)"| SubDL
 ```
 
 ---
 
-## 🌟 Fitur-Fitur Utama
+## Mulai Cepat (3 Langkah)
 
-### 🎬 Pemutaran Native HLS 1080p & Subtitle Bahasa Indonesia
-* **Resolusi Full HD 1080p Native**: Menghadirkan streaming HLS berkualitas tinggi langsung ke Media3 ExoPlayer di TV dan ponsel.
-* **Manajemen Sesi Pemutaran Otomatis**: Gateway backend secara andal mengelola inisiasi sesi video dan meneruskan URL stream master playlist secara instan.
-* **Subtitle Bahasa Indonesia Bawaan**: Trek subtitle resmi `.vtt` bahasa Indonesia terdeteksi dan terpasang otomatis pada pemutar video.
-* **Dukungan Audio & Multi-Trek**: Kompatibel dengan berbagai format trek audio dan penyesuaian tampilan teks.
+### 1. Jalankan Server Backend
 
-### 🔄 Sistem Auto-Update Otomatis (LAN + GitHub)
-* **Pemberitahuan Otomatis**: Setiap kali ada file APK versi baru di repositori Anda, aplikasi TV dan Mobile akan memunculkan pop-up notifikasi: *"Update Tersedia: Pasang Sekarang"*.
-* **Dual-Path Downloader**:
-  1. **Jalur Cepat (LAN Wi-Fi)**: Jika server laptop menyala, APK diunduh langsung dari server lokal (`/api/update/apk/:platform`) dengan kecepatan penuh jaringan lokal.
-  2. **Jalur Cloud (GitHub Raw)**: Jika di luar jangkauan server lokal, aplikasi otomatis mengunduh APK dari GitHub resmi Anda.
-* **1-Click Version Bumping ([`2-UPDATE-VERSI-APK.bat`](2-UPDATE-VERSI-APK.bat))**:
-  Cukup jalankan script ini di Windows untuk menaikkan versi, memperbarui [`releases.ini`](releases.ini), dan mem-push rilis baru ke GitHub sekaligus.
-
-### 🔍 1-Click Auto-Detect Server
-* Di menu **Settings (Pengaturan)** aplikasi Android TV maupun Mobile, cukup tekan tombol **"Auto-Detect Server"**.
-* Aplikasi akan memindai subnet Wi-Fi lokal Anda secara paralel (`192.168.x.1..254` pada port `5376`) dan langsung menghubungkan aplikasi ke backend laptop Anda secara otomatis tanpa perlu mengetik alamat IP secara manual!
-
-### 📺 Fitur Android TV Client (`app-tv`)
-* **100% Native Leanback Architecture**: Bebas WebView. Menggunakan Media3 ExoPlayer dengan decoder hardware TV bawaan (`MediaCodec`) untuk playback tanpa stuttering.
-* **D-Pad Remote Friendly**: Desain antarmuka 10-foot yang responsif terhadap navigasi remote TV fisik.
-* **Token Query Preserving**: Menjamin token otorisasi CDN tetap utuh pada segment chunk video.
-* **Subtitle Manager & SubDL**: Pemilihan subtitle resmi atau pencarian manual subtitle alternatif via SubDL langsung dari remote TV.
-
-### 📱 Fitur Android Mobile Client (`app-mobile`)
-* **Material 3 & Edge-to-Edge**: Tampilan modern tanpa benturan notch / kamera punch-hole.
-* **Dual-Mode Player**: Tontonan inline 16:9 yang mulus di bagian atas saat membaca sinopsis, atau beralih ke Fullscreen Landscape dengan satu ketukan.
-* **Kontrol Sentuh Intuitif**:
-  * *Double-Tap Kiri/Kanan*: Mundur / Maju 10 detik.
-  * *Vertical Drag Kiri*: Atur kecerahan layar.
-  * *Vertical Drag Kanan*: Atur volume audio.
-* **Picture-in-Picture (PiP)**: Otomatis masuk ke mode melayang (floating PiP) saat berpindah aplikasi.
-
-### 💻 Backend API & Web Player Bawaan
-* **Live Dashboard**: Menampilkan status server, daftar IP jaringan lokal, dan status gateway di `http://localhost:5376`.
-* **Integrated Web Player**: Akses `http://localhost:5376/player` untuk menonton langsung dari browser laptop Anda.
-* **Resilience & Anti-Crash**: Arsitektur server yang tangguh dengan penanganan error 24/7.
-
----
-
-## 🚀 Panduan Penggunaan Cepat
-
-Ikuti 3 langkah mudah berikut untuk mulai menonton:
-
-### Langkah 1: Jalankan Server di Laptop / Komputer / VPS
-Pilih salah satu metode sesuai sistem operasi Anda:
-
-* **🪟 Windows**:
-  1. Buka folder proyek di laptop Anda.
-  2. Klik dua kali file [`1-JALANKAN-SERVER.bat`](1-JALANKAN-SERVER.bat).
-* **🐧 Linux (Ubuntu, Debian, CentOS, Fedora, Arch, Raspberry Pi, VPS)**:
-  1. Pasang dependensi otomatis: `chmod +x install-linux.sh run-server.sh && ./install-linux.sh`
-  2. Jalankan server: `./run-server.sh`
-* **🐳 Docker (Universal Semua OS)**:
-  1. Jalankan langsung: `docker compose up -d`
-
-Jendela server akan terbuka dan menampilkan status:
-```
-======================================================
-       IDLIX BACKEND API BERHASIL AKTIF
-======================================================
- > Akses Laptop (Local) : http://localhost:5376
- > Akses Android TV/HP  : http://192.168.1.163:5376
-======================================================
-```
-*(Panduan lengkap Linux, Systemd Service 24/7, dan VPS tersedia di [docs/PANDUAN_LINUX.md](docs/PANDUAN_LINUX.md))*
-
-### Langkah 2: Instal APK ke TV dan HP
-* **Android TV**: Salin [`IDLIX-TV-Modified (Auto-Detect).apk`](APK_Installers/Android_TV/IDLIX-TV-Modified%20(Auto-Detect).apk) ke flashdisk lalu instal di TV via File Manager, atau gunakan aplikasi *Send Files to TV*.
-* **HP Android**: Salin dan pasang [`IDLIX-Mobile-Modified (Auto-Detect).apk`](APK_Installers/Mobile_HP/IDLIX-Mobile-Modified%20(Auto-Detect).apk) langsung di smartphone Anda.
-
-### Langkah 3: Hubungkan Aplikasi ke Server
-1. Pastikan TV / HP terhubung ke **jaringan Wi-Fi yang sama** dengan laptop/server (atau gunakan IP/domain VPS jika di cloud).
-2. Buka aplikasi IDLIX di TV atau HP Anda.
-3. Masuk ke menu **Settings (Pengaturan)** ⚙️ -> Klik tombol **"Auto-Detect Server"**.
-4. Status akan berubah menjadi **Connected** dan katalog film siap dinikmati!
-
----
-
-## 📁 Struktur Direktori
-
-```
-IDLIX Player/
-├── 1-JALANKAN-SERVER.bat                # Script peluncur server backend (1-klik di Windows)
-├── 2-UPDATE-VERSI-APK.bat               # Script rilis versi baru & notifikasi auto-update
-├── install-linux.sh                     # Script installer otomatis untuk semua distro Linux
-├── run-server.sh                        # Script peluncur server backend untuk Linux & VPS
-├── docker-compose.yml                   # Orkestrasinya Docker Container universal
-├── releases.ini                         # Konfigurasi versi rilis dan tautan update
-├── .env.example                         # Template konfigurasi variabel lingkungan
-│
-├── APK_Installers/                      # Paket installer APK siap pasang
-│   ├── Android_TV/                      # Installer khusus Android TV / Google TV
-│   │   ├── IDLIX-TV-Modified (Auto-Detect).apk
-│   │   └── README.md
-│   ├── Mobile_HP/                       # Installer khusus Smartphone & Tablet
-│   │   ├── IDLIX-Mobile-Modified (Auto-Detect).apk
-│   │   └── README.md
-│   └── PANDUAN_INSTALL.txt              # Panduan instalasi cepat
-│
-├── Backend API/                         # Layanan media gateway backend (Fastify TypeScript)
-│   ├── src/
-│   │   ├── engine/                      # Media Engine & Playback Resolver
-│   │   ├── routes/                      # REST Endpoints (/api/movies, /watch/..., /update/...)
-│   │   ├── services/                    # Cache & Live Web Dashboard
-│   │   └── server.ts                    # Entrypoint Server Fastify
-│   ├── public/                          # Antarmuka Web Player bawaan
-│   ├── .env.example                     # Template konfigurasi publik
-│   ├── Dockerfile                       # Multi-stage container image (Chromium + Xvfb)
-│   ├── docker-compose.yml
-│   └── package.json
-│
-├── tools/
-│   ├── idlix-backend.service            # Unit template systemd untuk auto-start di Linux VPS
-│   └── dev-backend.bat                  # Peluncur mode dev
-│
-├── docs/
-│   ├── PANDUAN_LINUX.md                 # Panduan komprehensif instalasi di berbagai distro Linux
-│   └── PANDUAN_INSTALASI_TV.md          # Panduan pasang APK di Android TV
-│
-├── app-tv/                              # Modul aplikasi native Android TV (Jetpack Compose)
-│   ├── src/main/java/com/idlix/tv/      # UI Leanback, NavDrawer, TV Player & Settings
-│   └── build.gradle.kts
-│
-├── app-mobile/                          # Modul aplikasi native Android Mobile (Material 3)
-│   ├── src/main/java/com/idlix/mobile/  # UI Material 3, Gestures, PiP, Dual-Mode Player
-│   └── build.gradle.kts
-│
-├── core/
-│   ├── data/                            # Shared Library: Retrofit API, Subnet Scanner, Database
-│   └── player-ui/                       # Shared UI: Subtitle overlay & repositioner
-│
-├── .github/workflows/
-│   └── build-apk.yml                    # CI/CD otomatis kompilasi APK cloud (JDK 21)
-└── settings.gradle.kts
-```
-
----
-
-## 🛠️ Panduan Build & Kompilasi
-
-### 1. Backend API (Linux & Windows)
-* **Instalasi Otomatis Linux**:
+- **Windows**: klik dua kali [`1-JALANKAN-SERVER.bat`](1-JALANKAN-SERVER.bat).
+- **Linux / Raspberry Pi / VPS**:
   ```bash
-  chmod +x install-linux.sh && ./install-linux.sh
+  chmod +x install-linux.sh run-server.sh && ./install-linux.sh
   ./run-server.sh
   ```
-* **Kompilasi Manual**:
+- **Docker (Universal)**:
   ```bash
-  cd "Backend API"
-  npm install
-  npm run build
-  npm start
+  docker compose up -d
   ```
-* **Menggunakan Docker (Universal)**:
-  ```bash
-  docker compose up -d --build
-  ```
-*(Baca panduan lengkap konfigurasi Linux & VPS di [`docs/PANDUAN_LINUX.md`](docs/PANDUAN_LINUX.md))*
 
-### 2. Kompilasi APK Android via Gradle
+Saat aktif, terminal akan menampilkan alamat akses lokal untuk laptop dan perangkat TV/HP:
+```text
+ > Akses Laptop (Local) : http://localhost:5376
+ > Akses Android TV/HP  : http://192.168.1.xxx:5376
+```
+Panduan lengkap systemd 24/7 dan VPS tersedia di [`docs/PANDUAN_LINUX.md`](docs/PANDUAN_LINUX.md).
+
+### 2. Pasang APK di TV atau HP
+- Unduh APK terbaru dari tabel [Unduh & Rilis Terbaru](#unduh--rilis-terbaru) (atau gunakan salinan di folder `APK_Installers/`).
+- Untuk TV, kirim file lewat *Send Files to TV* atau flashdisk. Panduan lengkap ada di [`docs/PANDUAN_INSTALASI_TV.md`](docs/PANDUAN_INSTALASI_TV.md).
+
+### 3. Hubungkan Otomatis
+1. Pastikan TV/HP berada di **Wi-Fi yang sama** dengan server (atau gunakan IP/domain VPS).
+2. Buka **Pengaturan (Settings)** di aplikasi → tekan **"Auto-Detect Server"**.
+3. Status berubah menjadi **Connected** — selamat menonton!
+
+---
+
+## Struktur Proyek
+
+```text
+IDLIX-Player/
+├── 1-JALANKAN-SERVER.bat       # Peluncur backend 1-klik (Windows)
+├── 2-UPDATE-VERSI-APK.bat      # Script bump versi & update releases.ini
+├── 3-BUILD-APK-LOKAL.bat       # Build APK TV & Mobile lokal sekaligus
+├── install-linux.sh            # Installer dependensi otomatis (Linux)
+├── run-server.sh               # Peluncur backend (Linux / VPS)
+├── docker-compose.yml          # Container Docker universal
+├── releases.ini                # Manifest versi & link auto-update
+│
+├── Backend API/                # Fastify TypeScript Gateway, Dashboard & Web Player
+├── app-tv/                     # Native Android TV (Leanback, Channels, Watch Next)
+├── app-mobile/                 # Native Android Mobile (Material 3, PiP, Offline HLS)
+├── core/
+│   ├── data/                   # Shared Retrofit API, Auto-Detect LAN, Stores & Models
+│   └── player-ui/              # Shared Subtitle Overlay & Position Editor
+├── docs/                       # Panduan instalasi TV & Linux/VPS
+├── APK_Installers/             # Paket APK siap pasang
+└── .github/workflows/          # CI/CD GitHub Actions (JDK 21)
+```
+
+---
+
+## Build dari Source
+
 ```bash
-# Build Android TV APK
-./gradlew :app-tv:assembleDebug
+# Build kedua APK debug (TV & Mobile)
+./gradlew assembleDebug
 
-# Build Android Mobile APK
+# Jalankan unit test semua modul
+./gradlew test
+
+# Atau build per modul
+./gradlew :app-tv:assembleDebug
 ./gradlew :app-mobile:assembleDebug
 ```
 
-### 3. Kompilasi Otomatis via GitHub Actions
-Repositori ini telah dikonfigurasi dengan workflow CI/CD GitHub Actions (`.github/workflows/build-apk.yml`) berbasis **Ubuntu & JDK 21 Temurin**. Setiap kali ada perubahan kode yang di-push ke branch `main`, GitHub Actions akan otomatis mengompilasi APK TV dan Mobile terbaru yang dapat diunduh langsung pada tab **Actions** repositori Anda.
+Setiap push ke branch `main` juga otomatis menjalankan workflow CI di [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) menggunakan Ubuntu & JDK 21 Temurin.
 
 ---
 
-## ❓ FAQ & Troubleshooting
+## FAQ & Troubleshooting
 
 <details>
-<summary><strong>Q: Video tidak berputar atau muncul pesan "Gagal mengambil master playlist HLS"?</strong></summary>
+<summary><strong>Di mana file unduhan offline Mobile disimpan?</strong></summary>
 <p>
-
-1. Pastikan server backend di laptop sedang menyala melalui script `1-JALANKAN-SERVER.bat`.
-2. Pastikan file `.env` lokal di laptop sudah terisi dengan benar untuk menghubungkan layanan gateway backend.
-3. Pastikan aplikasi TV atau HP sudah menggunakan rilis terbaru (v1.0.7) yang mendukung endpoint sesi pemutaran terbaru.
+File disimpan di penyimpanan internal aplikasi (<code>filesDir/offline_downloads/&lt;contentId&gt;/</code>) sehingga tidak perlu izin penyimpanan tambahan. Konsekuensinya, file tidak muncul di File Manager biasa dan akan ikut terhapus jika aplikasi di-uninstall atau datanya dibersihkan.
 </p>
 </details>
 
 <details>
-<summary><strong>Q: Tombol Auto-Detect Server tidak menemukan laptop?</strong></summary>
+<summary><strong>Video tidak berputar atau gagal memuat master playlist HLS?</strong></summary>
 <p>
-
-1. Pastikan laptop dan TV/HP terhubung ke Wi-Fi / Router yang sama.
-2. Periksa apakah Windows Firewall memblokir port `5376`. Berikan izin (*Allow access*) untuk Node.js di Firewall.
-3. Anda juga dapat memasukkan alamat IP laptop secara manual di menu Pengaturan (misal: `http://192.168.1.163:5376`).
+1. Pastikan server backend sedang menyala (<code>1-JALANKAN-SERVER.bat</code> / <code>./run-server.sh</code> / Docker).<br>
+2. Periksa file <code>.env</code> lokal di server sudah terisi dengan benar.<br>
+3. Pastikan aplikasi TV/HP sudah menggunakan rilis terbaru (<strong>v1.0.15</strong>).
 </p>
 </details>
 
 <details>
-<summary><strong>Q: Bisakah saya menonton film langsung di laptop tanpa HP atau TV?</strong></summary>
+<summary><strong>Tombol Auto-Detect Server tidak menemukan laptop?</strong></summary>
 <p>
-Bisa! Setelah menjalankan <code>1-JALANKAN-SERVER.bat</code>, buka browser laptop Anda dan masuk ke alamat <a href="http://localhost:5376/player">http://localhost:5376/player</a>.
+1. Pastikan laptop dan TV/HP terhubung ke Wi-Fi / router yang sama.<br>
+2. Izinkan port <code>5376</code> (Node.js) di Windows Firewall.<br>
+3. Jika tetap tidak terdeteksi, masukkan alamat IP server secara manual di menu Pengaturan (misal <code>http://192.168.1.xxx:5376</code>).
+</p>
+</details>
+
+<details>
+<summary><strong>Bisa menonton langsung di laptop tanpa HP atau TV?</strong></summary>
+<p>
+Bisa. Saat server aktif, buka <a href="http://localhost:5376/player">http://localhost:5376/player</a> di browser laptop Anda.
 </p>
 </details>
 
 ---
 
-## 🔒 Keamanan & Lisensi
+## Keamanan & Lisensi
 
-* **Privasi Kredensial**: File konfigurasi lokal (`.env`, `local.properties`, keystore) sepenuhnya dilindungi dan diabaikan oleh [`.gitignore`](.gitignore).
-* **Pembuat & Pengembang**: [Novantama](https://github.com/Novantama)
-* **Repositori Resmi**: [https://github.com/Novantama/IDLIX-Player](https://github.com/Novantama/IDLIX-Player)
-* **Pemberitahuan Lisensi**: Proyek ini dikembangkan secara independen untuk tujuan riset arsitektur aplikasi native multi-platform Android dan streaming media HLS. Seluruh konten media merupakan hak cipta dari masing-masing penyedia layanan.
+- **Kredensial Aman**: File rahasia lokal (`.env`, `local.properties`, keystore) diabaikan sepenuhnya oleh [`.gitignore`](.gitignore).
+- **Pengembang**: [Novantama](https://github.com/Novantama) • [IDLIX-Player](https://github.com/Novantama/IDLIX-Player)
+- **Referensi**: Beberapa fitur klien mengadaptasi ide dari komunitas open-source Android TV (termasuk `samdgea/idlix-androidtv`).
+- **Disclaimer**: Proyek ini dibuat secara independen untuk tujuan riset arsitektur aplikasi Android multi-platform dan streaming HLS. Seluruh hak cipta konten media dimiliki oleh penyedia masing-masing.
