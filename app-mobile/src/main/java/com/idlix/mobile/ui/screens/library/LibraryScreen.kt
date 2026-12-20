@@ -48,10 +48,16 @@ import com.idlix.mobile.ui.theme.TextWhite
 fun LibraryScreen(
     onNavigateToDetail: (contentType: String, slug: String) -> Unit,
     onNavigateToSettings: () -> Unit,
+    initialTab: String? = null,
+    onPlayOffline: (contentId: String) -> Unit = {},
     viewModel: LibraryViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showClearDialog by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(initialTab) {
+        if (initialTab == "downloads") viewModel.selectTab(LibraryTab.DOWNLOADS)
+    }
+    val isDownloadsTab = uiState.selectedTab == LibraryTab.DOWNLOADS
 
     Column(
         modifier = Modifier
@@ -75,7 +81,7 @@ fun LibraryScreen(
             )
 
             Row {
-                if (uiState.historyItems.isNotEmpty()) {
+                if (if (isDownloadsTab) uiState.downloadItems.isNotEmpty() else uiState.historyItems.isNotEmpty()) {
                     IconButton(onClick = { showClearDialog = true }) {
                         Icon(
                             imageVector = Icons.Filled.Delete,
@@ -95,7 +101,33 @@ fun LibraryScreen(
             }
         }
 
-        if (uiState.historyItems.isEmpty()) {
+        androidx.compose.material3.TabRow(
+            selectedTabIndex = uiState.selectedTab.ordinal,
+            containerColor = BackgroundDark,
+            contentColor = TextWhite
+        ) {
+            androidx.compose.material3.Tab(
+                selected = !isDownloadsTab,
+                onClick = { viewModel.selectTab(LibraryTab.HISTORY) },
+                text = { Text(stringResource(R.string.tab_watch_history)) }
+            )
+            androidx.compose.material3.Tab(
+                selected = isDownloadsTab,
+                onClick = { viewModel.selectTab(LibraryTab.DOWNLOADS) },
+                text = { Text(stringResource(R.string.tab_offline_downloads)) }
+            )
+        }
+
+        if (isDownloadsTab) {
+            OfflineDownloadsList(
+                items = uiState.downloadItems,
+                totalStorageBytes = uiState.totalStorageBytes,
+                onPlay = { onPlayOffline(it.contentId) },
+                onPause = { viewModel.pauseDownload(it.contentId) },
+                onResume = { viewModel.resumeDownload(it.contentId) },
+                onDelete = { viewModel.removeDownload(it.contentId) }
+            )
+        } else if (uiState.historyItems.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -140,11 +172,11 @@ fun LibraryScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text(stringResource(R.string.clear_history_title)) },
-            text = { Text(stringResource(R.string.clear_history_message)) },
+            title = { Text(stringResource(if (isDownloadsTab) R.string.download_clear_all_title else R.string.clear_history_title)) },
+            text = { Text(stringResource(if (isDownloadsTab) R.string.download_clear_all_message else R.string.clear_history_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.clearAll()
+                    if (isDownloadsTab) viewModel.clearAllDownloads() else viewModel.clearAll()
                     showClearDialog = false
                 }) {
                     Text(stringResource(R.string.clear_all), color = IdlixRed)

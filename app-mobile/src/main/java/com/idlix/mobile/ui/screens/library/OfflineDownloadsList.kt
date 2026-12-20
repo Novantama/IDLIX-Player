@@ -1,0 +1,138 @@
+package com.idlix.mobile.ui.screens.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.idlix.mobile.R
+import com.idlix.mobile.download.DownloadStatus
+import com.idlix.mobile.download.OfflineDownloadItem
+import com.idlix.mobile.ui.screens.detail.components.downloadStatusText
+import com.idlix.mobile.ui.theme.IdlixRed
+import com.idlix.mobile.ui.theme.SurfaceDark
+import com.idlix.mobile.ui.theme.TextMuted
+import com.idlix.mobile.ui.theme.TextWhite
+
+@Composable
+fun OfflineDownloadsList(
+    items: List<OfflineDownloadItem>,
+    totalStorageBytes: Long,
+    onPlay: (OfflineDownloadItem) -> Unit,
+    onPause: (OfflineDownloadItem) -> Unit,
+    onResume: (OfflineDownloadItem) -> Unit,
+    onDelete: (OfflineDownloadItem) -> Unit
+) {
+    if (items.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.download_empty_title), color = TextWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(stringResource(R.string.download_empty_desc), color = TextMuted, fontSize = 13.sp)
+            }
+        }
+        return
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Text(
+                text = stringResource(
+                    R.string.download_storage_summary,
+                    items.size,
+                    OfflineDownloadItem.formatBytes(totalStorageBytes)
+                ),
+                color = TextMuted,
+                fontSize = 12.sp
+            )
+        }
+        items(items, key = { it.contentId }) { item ->
+            DownloadRow(item, onPlay, onPause, onResume, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun DownloadRow(
+    item: OfflineDownloadItem,
+    onPlay: (OfflineDownloadItem) -> Unit,
+    onPause: (OfflineDownloadItem) -> Unit,
+    onResume: (OfflineDownloadItem) -> Unit,
+    onDelete: (OfflineDownloadItem) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(SurfaceDark)
+            .clickable(enabled = item.isPlayableOffline) { onPlay(item) }
+            .padding(8.dp)
+    ) {
+        AsyncImage(
+            model = item.effectivePosterModel,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.width(64.dp).height(92.dp).clip(RoundedCornerShape(6.dp))
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(item.title, color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(downloadStatusText(item), color = TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.isActive || item.status == DownloadStatus.PAUSED) {
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(progress = { item.progressPercent / 100f }, color = IdlixRed, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        val (icon, action) = when {
+            item.isPlayableOffline -> Icons.Default.PlayArrow to onPlay
+            item.isActive -> Icons.Default.Pause to onPause
+            item.status == DownloadStatus.FAILED -> Icons.Default.Refresh to onResume
+            else -> Icons.Default.Download to onResume
+        }
+        IconButton(onClick = { action(item) }) {
+            Icon(icon, contentDescription = null, tint = TextWhite, modifier = Modifier.size(24.dp))
+        }
+        IconButton(onClick = { onDelete(item) }) {
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.download_delete), tint = TextMuted)
+        }
+    }
+}

@@ -19,6 +19,9 @@ import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.SubdlRepository
 import com.idlix.data.util.SubdlTitleCleaner
+import com.idlix.mobile.download.OfflineDownloadItem
+import com.idlix.mobile.download.OfflineDownloadManager
+import com.idlix.mobile.download.OfflineDownloadStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +77,10 @@ data class DetailUiState(
     // Next Episode Auto-Prompt
     val nextEpisode: NextEpisodeInfo? = null,
     val isNextEpisodeDismissed: Boolean = false,
-    val isBookmarked: Boolean = false
+    val isBookmarked: Boolean = false,
+
+    // Offline downloads keyed by contentId (movie id / episode id)
+    val downloads: Map<String, OfflineDownloadItem> = emptyMap()
 )
 
 class DetailViewModel(
@@ -85,8 +91,18 @@ class DetailViewModel(
     private val historyStore = WatchHistoryStore.getInstance(application.applicationContext)
     private val bookmarkPrefs = application.applicationContext.getSharedPreferences("idlix_watchlist", Context.MODE_PRIVATE)
 
+    private val downloadStore = OfflineDownloadStore.getInstance(application.applicationContext)
+
     private val _uiState = MutableStateFlow(DetailUiState())
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            downloadStore.downloadsFlow.collect { items ->
+                _uiState.value = _uiState.value.copy(downloads = items.associateBy { it.contentId })
+            }
+        }
+    }
 
     private var currentContentId: String = ""
     private var currentContentType: String = ""
@@ -360,14 +376,20 @@ class DetailViewModel(
                 )
             }
 
-            val result = repository.resolveStream(
-                contentType = contentType,
-                contentId = contentId,
-                contentTitle = title,
-                onCountdown = { sec ->
-                    _uiState.value = _uiState.value.copy(countdownSeconds = sec)
-                }
-            )
+            // Completed offline download: play local files without touching the backend.
+            val offlineItem = downloadStore.getById(contentId)?.takeIf { it.isPlayableOffline }
+            val result = if (offlineItem != null) {
+                Result.success(offlineItem.toResolvedPlayback())
+            } else {
+                repository.resolveStream(
+                    contentType = contentType,
+                    contentId = contentId,
+                    contentTitle = title,
+                    onCountdown = { sec ->
+                        _uiState.value = _uiState.value.copy(countdownSeconds = sec)
+                    }
+                )
+            }
 
             result.onSuccess { resolved ->
                 val preSelected = _uiState.value.selectedSubtitle
@@ -841,6 +863,49 @@ class DetailViewModel(
         bookmarkPrefs.edit().putBoolean(bookmarkKey, newValue).apply()
         _uiState.value = _uiState.value.copy(isBookmarked = newValue)
     }
+
+    /** Enqueue the movie, or the selected/first episode, for offline download. */
+    fun downloadCurrentMedia() {
+        val app = getApplication<Application>()
+        val state = _uiState.value
+        state.movie?.let { movie ->
+            OfflineDownloadManager.enqueueDownload(
+                context = app,
+                contentId = movie.id,
+                contentType = "movie",
+                slug = movie.slug,
+                title = movie.title,
+                posterUrl = movie.fullPosterUrl,
+                backdropUrl = movie.fullBackdropUrl
+            )
+            return
+        }
+        val series = state.series ?: return
+        val ep = state.selectedEpisode ?: state.episodes.firstOrNull() ?: return
+        downloadEpisode(ep)
+    }
+
+    fun downloadEpisode(episode: EpisodeItem) {
+        val series = _uiState.value.series ?: return
+        val seasonNum = _uiState.value.selectedSeason?.seasonNumber ?: 1
+        OfflineDownloadManager.enqueueDownload(
+            context = getApplication(),
+            contentId = episode.id,
+            contentType = "episode",
+            slug = series.slug,
+            title = "${series.title} - S${seasonNum}E${episode.episodeNumber}: ${episode.name}",
+            seriesTitle = series.title,
+            episodeTitle = episode.name,
+            seasonNumber = seasonNum,
+            episodeNumber = episode.episodeNumber,
+            posterUrl = episode.fullStillUrl.ifBlank { series.fullPosterUrl },
+            backdropUrl = series.fullBackdropUrl
+        )
+    }
+
+    fun pauseDownload(contentId: String) = OfflineDownloadManager.pauseDownload(getApplication(), contentId)
+    fun resumeDownload(contentId: String) = OfflineDownloadManager.resumeDownload(getApplication(), contentId)
+    fun deleteDownload(contentId: String) = OfflineDownloadManager.cancelAndRemoveDownload(getApplication(), contentId)
 
     fun saveProgress(currentPosMs: Long, durationMs: Long) {
         if (currentContentId.isNotBlank() && durationMs > 0) {

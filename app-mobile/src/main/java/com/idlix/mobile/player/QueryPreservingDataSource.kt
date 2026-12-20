@@ -82,13 +82,17 @@ class QueryPreservingDataSourceFactory(
 @OptIn(UnstableApi::class)
 object MediaSourceHelper {
 
+    const val CDN_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    const val CDN_ORIGIN = "https://z2.idlixku.com"
+    const val CDN_REFERER = "$CDN_ORIGIN/"
+
     fun createHttpDataSourceFactory(tokenQuery: String): DataSource.Factory {
         val baseHttp = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36")
+            .setUserAgent(CDN_USER_AGENT)
             .setDefaultRequestProperties(
                 mapOf(
-                    "Referer" to "https://z2.idlixku.com/",
-                    "Origin" to "https://z2.idlixku.com"
+                    "Referer" to CDN_REFERER,
+                    "Origin" to CDN_ORIGIN
                 )
             )
         return QueryPreservingDataSourceFactory(baseHttp, tokenQuery)
@@ -105,7 +109,15 @@ object MediaSourceHelper {
             .setMimeType(MimeTypes.APPLICATION_M3U8)
             .build()
 
-        val hlsSource = HlsMediaSource.Factory(httpDataSourceFactory)
+        // Offline downloads are local playlists (file://) whose segments are relative files,
+        // which the HTTP-only factory cannot open.
+        val isLocalMaster = masterUrl.startsWith("file:", ignoreCase = true) || masterUrl.startsWith("/")
+        val hlsDataSourceFactory = if (isLocalMaster) {
+            DefaultDataSource.Factory(context)
+        } else {
+            httpDataSourceFactory
+        }
+        val hlsSource = HlsMediaSource.Factory(hlsDataSourceFactory)
             .createMediaSource(mediaItem)
 
         if (sub == null) return hlsSource

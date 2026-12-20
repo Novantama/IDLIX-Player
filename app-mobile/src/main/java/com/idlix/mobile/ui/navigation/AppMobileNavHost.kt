@@ -15,6 +15,7 @@ import com.idlix.mobile.ui.screens.detail.DetailScreen
 import com.idlix.mobile.ui.screens.home.HomeScreen
 import com.idlix.mobile.ui.screens.library.LibraryScreen
 import com.idlix.mobile.ui.screens.movies.MoviesScreen
+import com.idlix.mobile.ui.screens.offline.OfflinePlayerScreen
 import com.idlix.mobile.ui.screens.search.SearchScreen
 import com.idlix.mobile.ui.screens.series.SeriesScreen
 import com.idlix.mobile.ui.screens.settings.SettingsScreen
@@ -83,16 +84,39 @@ fun AppMobileNavHost(
 
         composable(
             route = MobileScreen.Library.route,
+            arguments = listOf(
+                navArgument("tab") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            ),
             enterTransition = { fadeIn(animationSpec = tween(300)) },
             exitTransition = { fadeOut(animationSpec = tween(300)) }
-        ) {
+        ) { backStackEntry ->
             LibraryScreen(
                 onNavigateToDetail = { contentType, slug ->
                     navController.navigate(MobileScreen.Detail.createRoute(contentType, slug))
                 },
                 onNavigateToSettings = {
                     navController.navigate(MobileScreen.Settings.route)
+                },
+                initialTab = backStackEntry.arguments?.getString("tab"),
+                onPlayOffline = { contentId ->
+                    navController.navigate(MobileScreen.OfflinePlayer.createRoute(contentId))
                 }
+            )
+        }
+
+        composable(
+            route = MobileScreen.OfflinePlayer.route,
+            arguments = listOf(navArgument("contentId") { type = NavType.StringType }),
+            enterTransition = { fadeIn(tween(250)) },
+            exitTransition = { fadeOut(tween(250)) }
+        ) { backStackEntry ->
+            OfflinePlayerScreen(
+                contentId = backStackEntry.arguments?.getString("contentId").orEmpty(),
+                onBackClick = { navController.popBackStack() }
             )
         }
 

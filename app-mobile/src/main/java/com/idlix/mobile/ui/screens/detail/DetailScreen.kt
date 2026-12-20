@@ -389,6 +389,23 @@ fun DetailScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
+                        // Offline Download (movie, or selected episode for series)
+                        item {
+                            val targetId = uiState.movie?.id
+                                ?: (uiState.selectedEpisode ?: uiState.episodes.firstOrNull())?.id
+                            if (!targetId.isNullOrBlank()) {
+                                com.idlix.mobile.ui.screens.detail.components.DownloadActionButton(
+                                    item = uiState.downloads[targetId],
+                                    onDownload = { viewModel.downloadCurrentMedia() },
+                                    onPause = { viewModel.pauseDownload(targetId) },
+                                    onResume = { viewModel.resumeDownload(targetId) },
+                                    onDelete = { viewModel.deleteDownload(targetId) },
+                                    onPlayOffline = { viewModel.playCurrentMedia() }
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+                        }
+
                         // Quick Subtitle Info & Language Selector
                         item {
                             Surface(
