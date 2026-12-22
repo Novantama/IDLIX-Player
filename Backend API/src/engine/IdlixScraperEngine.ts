@@ -519,6 +519,66 @@ export class IdlixScraperEngine {
   }
 
   /**
+   * Fetches a remote resource (HLS playlist, segment, or subtitle) through the active Chromium page.
+   * Used as a fallback when Node's fetch() hits TLS/SNI resets (e.g. ECONNRESET) from ISP filtering.
+   */
+  public async fetchViaBrowser(
+    targetUrl: string,
+    options: { range?: string } = {}
+  ): Promise<{
+    status: number;
+    contentType: string;
+    finalUrl: string;
+    contentRange?: string;
+    acceptRanges?: string;
+    bodyBuffer: Buffer;
+  }> {
+    await this.init();
+    if (!this.page || this.page.isClosed()) {
+      throw new Error('Browser session is not ready for proxy fallback');
+    }
+
+    const result = await this.page.evaluate(
+      async (url: string, rangeHeader: string) => {
+        const headers: Record<string, string> = {};
+        if (rangeHeader) {
+          headers.Range = rangeHeader;
+        }
+        const res = await fetch(url, {
+          method: 'GET',
+          credentials: 'omit',
+          headers: Object.keys(headers).length > 0 ? headers : undefined,
+        });
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const chunkSize = 0x8000;
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+        }
+        return {
+          status: res.status,
+          contentType: res.headers.get('content-type') || '',
+          finalUrl: res.url || url,
+          contentRange: res.headers.get('content-range') || '',
+          acceptRanges: res.headers.get('accept-ranges') || '',
+          base64: btoa(binary),
+        };
+      },
+      targetUrl,
+      options.range || ''
+    );
+
+    return {
+      status: result.status,
+      contentType: result.contentType,
+      finalUrl: result.finalUrl,
+      contentRange: result.contentRange || undefined,
+      acceptRanges: result.acceptRanges || undefined,
+      bodyBuffer: Buffer.from(result.base64, 'base64'),
+    };
+  }
+
+  /**
    * Resolves complete HLS playback in a single call for high performance
    */
   public async resolvePlayback(

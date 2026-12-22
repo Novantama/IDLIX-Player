@@ -16,6 +16,108 @@ const __dirname = path.dirname(__filename);
 export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   const engine = IdlixScraperEngine.getInstance();
 
+  const browserProxyHosts = new Map<string, number>();
+  const BROWSER_PROXY_HOST_TTL_MS = 10 * 60 * 1000;
+
+  const getUrlHost = (urlStr: string): string => {
+    try {
+      return new URL(urlStr).host.toLowerCase();
+    } catch (_) {
+      return '';
+    }
+  };
+
+  const shouldPreferBrowserProxy = (urlStr: string): boolean => {
+    const host = getUrlHost(urlStr);
+    if (!host) return false;
+    const expiry = browserProxyHosts.get(host);
+    if (!expiry) return false;
+    if (Date.now() > expiry) {
+      browserProxyHosts.delete(host);
+      return false;
+    }
+    return true;
+  };
+
+  const markHostForBrowserProxy = (urlStr: string): void => {
+    const host = getUrlHost(urlStr);
+    if (host) {
+      browserProxyHosts.set(host, Date.now() + BROWSER_PROXY_HOST_TTL_MS);
+    }
+  };
+
+  const rewriteHlsPlaylist = (playlistText: string, finalUrl: string, referer: string): string => {
+    let rawParentQuery = '';
+    try {
+      rawParentQuery = new URL(finalUrl).search.replace(/^\?/, '');
+    } catch (_) {}
+
+    const rewriteUri = (rawUri: string): string => {
+      try {
+        const resolved = new URL(rawUri, finalUrl);
+        let targetStr = resolved.toString();
+        if (rawParentQuery && !resolved.searchParams.has('t')) {
+          const sep = targetStr.includes('?') ? '&' : '?';
+          targetStr = `${targetStr}${sep}${rawParentQuery}`;
+        }
+        return `/api/proxy/hls?url=${encodeURIComponent(targetStr)}&ref=${encodeURIComponent(referer)}`;
+      } catch (_) {
+        return rawUri;
+      }
+    };
+
+    return playlistText
+      .split(/\r?\n/)
+      .map((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return line;
+        if (trimmed.startsWith('#')) {
+          return line.replace(/URI="([^"]+)"/g, (_match, uri) => `URI="${rewriteUri(uri)}"`);
+        }
+        return rewriteUri(trimmed);
+      })
+      .join('\n');
+  };
+
+  const sendBufferProxyResponse = (
+    reply: any,
+    status: number,
+    contentTypeHeader: string,
+    finalUrl: string,
+    referer: string,
+    bodyBuffer: Buffer,
+    extraHeaders?: { contentRange?: string; acceptRanges?: string }
+  ) => {
+    const contentType = (contentTypeHeader || '').toLowerCase();
+    const pathname = new URL(finalUrl).pathname.toLowerCase();
+    const isPlaylistByHeader =
+      pathname.endsWith('.m3u8') ||
+      pathname.endsWith('.m3u') ||
+      contentType.includes('mpegurl') ||
+      contentType.includes('vnd.apple.mpegurl');
+    const head = bodyBuffer
+      .subarray(0, 64)
+      .toString('utf-8')
+      .replace(/^\uFEFF/, '')
+      .trimStart();
+
+    if (isPlaylistByHeader || head.startsWith('#EXTM3U')) {
+      const rewritten = rewriteHlsPlaylist(bodyBuffer.toString('utf-8'), finalUrl, referer);
+      reply.header('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
+      reply.header('Access-Control-Allow-Origin', '*');
+      reply.header('Cache-Control', 'no-cache');
+      return reply.status(status).send(rewritten);
+    }
+
+    reply.header('Content-Type', contentTypeHeader || 'application/octet-stream');
+    reply.header('Access-Control-Allow-Origin', '*');
+    reply.header('Cache-Control', 'public, max-age=300');
+    reply.header('Content-Length', bodyBuffer.byteLength);
+    if (extraHeaders?.contentRange) reply.header('Content-Range', extraHeaders.contentRange);
+    if (extraHeaders?.acceptRanges) reply.header('Accept-Ranges', extraHeaders.acceptRanges);
+    return reply.status(status).send(bodyBuffer);
+  };
+
   // Web Player Frontend (UI)
   const servePlayer = async (_req: any, reply: any) => {
     const candidatePaths = [
@@ -336,7 +438,32 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       return headers;
     };
 
+    const rangeHeader = typeof req.headers.range === 'string' && req.headers.range ? req.headers.range : undefined;
+
+    const tryBrowserFallback = async () => {
+      const browserRes = await engine.fetchViaBrowser(targetUrl, { range: rangeHeader });
+      if (browserRes.status < 200 || browserRes.status >= 300) {
+        return reply.status(browserRes.status).send({ error: `Upstream HLS returned ${browserRes.status}` });
+      }
+      return sendBufferProxyResponse(
+        reply,
+        browserRes.status,
+        browserRes.contentType,
+        browserRes.finalUrl,
+        referer,
+        browserRes.bodyBuffer,
+        {
+          contentRange: browserRes.contentRange,
+          acceptRanges: browserRes.acceptRanges,
+        }
+      );
+    };
+
     try {
+      if (shouldPreferBrowserProxy(targetUrl)) {
+        return await tryBrowserFallback();
+      }
+
       let upstreamRes = await fetch(targetUrl, {
         headers: buildHeaders(referer, true),
         redirect: 'follow',
@@ -423,32 +550,7 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
           playlistText = await upstreamRes.text();
         }
 
-        const parentParams = new URL(finalUrl).searchParams;
-        const rewriteUri = (rawUri: string): string => {
-          try {
-            const resolved = new URL(rawUri, finalUrl);
-            parentParams.forEach((value, key) => {
-              if (!resolved.searchParams.has(key)) {
-                resolved.searchParams.set(key, value);
-              }
-            });
-            return `/api/proxy/hls?url=${encodeURIComponent(resolved.toString())}&ref=${encodeURIComponent(referer)}`;
-          } catch (_) {
-            return rawUri;
-          }
-        };
-
-        const rewritten = playlistText
-          .split(/\r?\n/)
-          .map((line) => {
-            const trimmed = line.trim();
-            if (!trimmed) return line;
-            if (trimmed.startsWith('#')) {
-              return line.replace(/URI="([^"]+)"/g, (_match, uri) => `URI="${rewriteUri(uri)}"`);
-            }
-            return rewriteUri(trimmed);
-          })
-          .join('\n');
+        const rewritten = rewriteHlsPlaylist(playlistText, finalUrl, referer);
 
         reply.header('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
         reply.header('Access-Control-Allow-Origin', '*');
@@ -493,8 +595,14 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       const fallbackBuf = Buffer.from(await upstreamRes.arrayBuffer());
       return reply.status(upstreamRes.status).send(fallbackBuf);
     } catch (err: any) {
-      req.log.error(err, 'HLS proxy failed');
-      return reply.status(502).send({ error: err?.message || 'Failed to proxy HLS stream' });
+      req.log.warn({ err: err?.message, host: getUrlHost(targetUrl) }, 'Node HLS fetch failed, trying Chromium fallback');
+      markHostForBrowserProxy(targetUrl);
+      try {
+        return await tryBrowserFallback();
+      } catch (fallbackErr: any) {
+        req.log.error(fallbackErr, 'HLS proxy failed (including Chromium fallback)');
+        return reply.status(502).send({ error: fallbackErr?.message || err?.message || 'Failed to proxy HLS stream' });
+      }
     }
   });
 
@@ -516,7 +624,31 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       return reply.status(400).send({ error: 'Valid http(s) url parameter is required' });
     }
 
+    const sendSubtitleText = (rawText: string) => {
+      let text = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+      if (!text.trimStart().startsWith('WEBVTT')) {
+        // Convert SRT timestamps (HH:MM:SS,mmm -> HH:MM:SS.mmm) for HTML5 <track>
+        text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+      }
+      reply.header('Content-Type', 'text/vtt; charset=utf-8');
+      reply.header('Access-Control-Allow-Origin', '*');
+      reply.header('Cache-Control', 'public, max-age=3600');
+      return reply.send(text);
+    };
+
+    const trySubtitleBrowserFallback = async () => {
+      const browserRes = await engine.fetchViaBrowser(targetUrl);
+      if (browserRes.status < 200 || browserRes.status >= 300) {
+        return reply.status(browserRes.status).send({ error: `Upstream subtitle returned ${browserRes.status}` });
+      }
+      return sendSubtitleText(browserRes.bodyBuffer.toString('utf-8'));
+    };
+
     try {
+      if (shouldPreferBrowserProxy(targetUrl)) {
+        return await trySubtitleBrowserFallback();
+      }
+
       const subHeaders: Record<string, string> = {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -547,19 +679,16 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
         return reply.status(subRes.status).send({ error: `Upstream subtitle returned ${subRes.status}` });
       }
 
-      let text = (await subRes.text()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-      if (!text.trimStart().startsWith('WEBVTT')) {
-        // Convert SRT timestamps (HH:MM:SS,mmm -> HH:MM:SS.mmm) for HTML5 <track>
-        text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
-      }
-
-      reply.header('Content-Type', 'text/vtt; charset=utf-8');
-      reply.header('Access-Control-Allow-Origin', '*');
-      reply.header('Cache-Control', 'public, max-age=3600');
-      return reply.send(text);
+      return sendSubtitleText(await subRes.text());
     } catch (err: any) {
-      req.log.error(err, 'Subtitle proxy failed');
-      return reply.status(502).send({ error: err?.message || 'Failed to proxy subtitle' });
+      req.log.warn({ err: err?.message, host: getUrlHost(targetUrl) }, 'Node subtitle fetch failed, trying Chromium fallback');
+      markHostForBrowserProxy(targetUrl);
+      try {
+        return await trySubtitleBrowserFallback();
+      } catch (fallbackErr: any) {
+        req.log.error(fallbackErr, 'Subtitle proxy failed (including Chromium fallback)');
+        return reply.status(502).send({ error: fallbackErr?.message || err?.message || 'Failed to proxy subtitle' });
+      }
     }
   });
 
