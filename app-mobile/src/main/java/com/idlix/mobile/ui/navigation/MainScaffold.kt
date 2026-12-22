@@ -43,6 +43,10 @@ fun MainScaffold(
         )
     }
 
+    LaunchedEffect(Unit) {
+        com.idlix.data.repository.AuthRepository().bootstrapSession()
+    }
+
     val readyState = updateState as? AppUpdateState.ReadyToInstall
     val downloadingState = updateState as? AppUpdateState.Downloading
     if (showUpdatePrompt && (readyState != null || downloadingState != null)) {

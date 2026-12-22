@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
 import com.idlix.data.model.EpisodeItem
+import com.idlix.data.model.PlaybackVerificationChallenge
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.Season
 import com.idlix.data.model.SubdlItem
@@ -15,6 +16,7 @@ import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.SubdlRepository
 import com.idlix.data.util.SubdlTitleCleaner
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +55,8 @@ data class PlayerUiState(
     val isAppearancePanelOpen: Boolean = false,
     val nextEpisode: NextEpisodeInfo? = null,
     val isNextEpisodeDismissed: Boolean = false,
-    val activeContentId: String = ""
+    val activeContentId: String = "",
+    val pendingVerificationChallenge: PlaybackVerificationChallenge? = null
 )
 
 class PlayerViewModel(
@@ -78,6 +81,13 @@ class PlayerViewModel(
     private var loadStreamJob: Job? = null
     private var nextEpisodeJob: Job? = null
     private var subdlDownloadJob: Job? = null
+    private var pendingVerificationDeferred: CompletableDeferred<String?>? = null
+
+    fun submitVerificationToken(token: String?) {
+        _uiState.value = _uiState.value.copy(pendingVerificationChallenge = null)
+        pendingVerificationDeferred?.complete(token)
+        pendingVerificationDeferred = null
+    }
 
     fun retryLoadStream() {
         if (currentContentId.isBlank()) return
@@ -162,6 +172,20 @@ class PlayerViewModel(
                 contentTitle = title,
                 onCountdown = { sec ->
                     _uiState.value = _uiState.value.copy(countdownSeconds = sec)
+                },
+                onVerificationRequired = { challenge ->
+                    val deferred = CompletableDeferred<String?>()
+                    pendingVerificationDeferred?.cancel()
+                    pendingVerificationDeferred = deferred
+                    _uiState.value = _uiState.value.copy(pendingVerificationChallenge = challenge)
+                    try {
+                        deferred.await()
+                    } finally {
+                        if (pendingVerificationDeferred === deferred) {
+                            pendingVerificationDeferred = null
+                        }
+                        _uiState.value = _uiState.value.copy(pendingVerificationChallenge = null)
+                    }
                 }
             )
 

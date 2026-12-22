@@ -1,12 +1,11 @@
 package com.idlix.data.api
 
 import android.content.Context
+import android.os.Build
 import com.idlix.data.BuildConfig
-import com.idlix.data.local.IdlixAccountStore
-import com.idlix.data.model.IdlixAccount
-import com.idlix.data.model.IdlixAuthResponse
-import com.idlix.data.model.IdlixAuthStatusResponse
-import com.idlix.data.model.IdlixUserInfo
+import com.idlix.data.local.AuthSessionStore
+import com.idlix.data.local.PersistentCookieJar
+import com.idlix.data.model.ApiErrorResponse
 import com.idlix.data.model.MovieListResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -16,9 +15,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import okhttp3.Authenticator
 import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.Callback
@@ -31,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.Route
 import okhttp3.dnsoverhttps.DnsOverHttps
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -41,6 +41,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.UnknownHostException
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -48,7 +49,14 @@ import kotlin.coroutines.resume
 object ApiClient {
 
     private const val PREF_KEY_SERVER_URL = "custom_backend_url"
+    private const val PREF_KEY_DEVICE_ID = "device_session_id"
+    private const val PREF_KEY_REFRESH_RECOVERY = "auth_refresh_recovery"
+    private const val CLIENT_VERSION_HEADER_VALUE = "1.9.0"
     private const val DEFAULT_URL = BuildConfig.BACKEND_API_URL
+    private const val FALLBACK_ORIGIN = "https://z4.idlixku.com"
+
+    val cookieJar = PersistentCookieJar()
+    private val refreshLock = Any()
 
     @Volatile
     var applicationContext: Context? = null
@@ -57,17 +65,93 @@ object ApiClient {
     @Volatile
     private var userAgentHeader: String = "Idlix-Client/1.0"
 
+    @Volatile
+    private var cachedDeviceId: String? = null
+
+    @Volatile
+    private var cachedRefreshRecovery: String? = null
+
     fun init(context: Context, userAgent: String? = null) {
-        this.applicationContext = context.applicationContext
+        val appContext = context.applicationContext
+        this.applicationContext = appContext
         if (!userAgent.isNullOrBlank()) {
             this.userAgentHeader = userAgent
         }
+        cookieJar.init(appContext)
+        AuthSessionStore.init(appContext)
     }
 
+    fun getDeviceId(): String {
+        cachedDeviceId?.let { return it }
+        val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+        val saved = prefs?.getString(PREF_KEY_DEVICE_ID, null)?.trim()
+        if (!saved.isNullOrBlank()) {
+            cachedDeviceId = saved
+            return saved
+        }
+        val generated = java.util.UUID.randomUUID().toString().replace("-", "")
+        cachedDeviceId = generated
+        try {
+            prefs?.edit()?.putString(PREF_KEY_DEVICE_ID, generated)?.apply()
+        } catch (_: Exception) {}
+        return generated
+    }
+
+    fun setDeviceId(newDeviceId: String) {
+        val trimmed = newDeviceId.trim()
+        if (trimmed.isNotBlank()) {
+            cachedDeviceId = trimmed
+            try {
+                val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+                prefs?.edit()?.putString(PREF_KEY_DEVICE_ID, trimmed)?.apply()
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun getClientFingerprint(): String {
+        val brand = try { Build.BRAND.orEmpty() } catch (_: Throwable) { "" }
+        val model = try { Build.MODEL.orEmpty() } catch (_: Throwable) { "" }
+        val device = try { Build.DEVICE.orEmpty() } catch (_: Throwable) { "" }
+        val raw = "${getDeviceId()}|$brand|$model|$device"
+        return try {
+            val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+            digest.joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            getDeviceId().padEnd(64, '0').take(64)
+        }
+    }
+
+    fun getRefreshRecoveryToken(): String {
+        cachedRefreshRecovery?.let { return it }
+        val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+        val saved = prefs?.getString(PREF_KEY_REFRESH_RECOVERY, null)?.trim()
+        if (!saved.isNullOrBlank() && saved.length in 32..128) {
+            cachedRefreshRecovery = saved
+            return saved
+        }
+        val generated = java.util.UUID.randomUUID().toString().replace("-", "") +
+            java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        cachedRefreshRecovery = generated
+        try {
+            prefs?.edit()?.putString(PREF_KEY_REFRESH_RECOVERY, generated)?.apply()
+        } catch (_: Exception) {}
+        return generated
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
     val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
         isLenient = true
+        encodeDefaults = true
+        explicitNulls = false
+    }
+
+    fun getOrigin(): String {
+        val url = getBaseUrl().toHttpUrlOrNull() ?: return FALLBACK_ORIGIN
+        val defaultPort = if (url.scheme == "https") 443 else 80
+        val portSuffix = if (url.port != defaultPort) ":${url.port}" else ""
+        return "${url.scheme}://${url.host}$portSuffix"
     }
 
     @Volatile
@@ -251,12 +335,16 @@ object ApiClient {
 
     private val headerInterceptor = Interceptor { chain ->
         val originalRequest = chain.request()
-        val hostOrigin = "${originalRequest.url.scheme}://${originalRequest.url.host}"
+        val defaultPort = if (originalRequest.url.scheme == "https") 443 else 80
+        val portSuffix = if (originalRequest.url.port != defaultPort) ":${originalRequest.url.port}" else ""
+        val hostOrigin = "${originalRequest.url.scheme}://${originalRequest.url.host}$portSuffix"
 
         val builder = originalRequest.newBuilder()
             .header("Accept", "application/json, text/plain, */*")
-            .header("User-Agent", userAgentHeader)
 
+        if (originalRequest.header("User-Agent") == null) {
+            builder.header("User-Agent", userAgentHeader)
+        }
         if (originalRequest.header("Referer") == null) {
             builder.header("Referer", "$hostOrigin/")
         }
@@ -264,7 +352,38 @@ object ApiClient {
             builder.header("Origin", hostOrigin)
         }
 
-        chain.proceed(builder.build())
+        val host = originalRequest.url.host
+        val path = originalRequest.url.encodedPath
+        if (path.contains("/api/auth/") && originalRequest.header("X-Client-Version") == null) {
+            builder.header("X-Client-Version", CLIENT_VERSION_HEADER_VALUE)
+        }
+        if ((path.endsWith("/api/auth/login") || path.endsWith("/api/auth/register")) &&
+            originalRequest.header("X-Client-Fp") == null
+        ) {
+            builder.header("X-Client-Fp", getClientFingerprint())
+        }
+
+        // Seed persistent device session cookie (did) into CookieJar so BridgeInterceptor merges it with auth cookies
+        if (host.contains("idlix") || path.contains("/api/watch/") || path.contains("/api/playback/") || path.contains("/api/auth/")) {
+            cookieJar.ensureCookieIfMissing(originalRequest.url, "did", getDeviceId())
+        }
+
+        val response = chain.proceed(builder.build())
+
+        // Synchronize did if server provides a new Set-Cookie: did=...
+        val setCookieHeaders = response.headers("Set-Cookie")
+        for (header in setCookieHeaders) {
+            val match = """did=([a-fA-F0-9]{20,64})""".toRegex().find(header)
+            if (match != null) {
+                val serverDid = match.groupValues[1]
+                if (serverDid.isNotBlank()) {
+                    setDeviceId(serverDid)
+                    cookieJar.upsertCookie(originalRequest.url, "did", serverDid)
+                }
+            }
+        }
+
+        response
     }
 
     const val DNS_PROVIDER_GOOGLE = "google"
@@ -459,7 +578,12 @@ object ApiClient {
 
     suspend fun testDns(provider: String = getDnsProvider()): Result<String> = withContext(Dispatchers.IO) {
         val start = System.currentTimeMillis()
-        val testHost = "z2.idlixku.com"
+        val testHost = try {
+            val h = getBaseUrl().toHttpUrl().host
+            if (h.contains("idlix", ignoreCase = true)) h else "z4.idlixku.com"
+        } catch (_: Exception) {
+            "z4.idlixku.com"
+        }
         try {
             val addresses = when (provider.lowercase()) {
                 DNS_PROVIDER_SYSTEM -> Dns.SYSTEM.lookup(testHost)
@@ -481,166 +605,103 @@ object ApiClient {
         }
     }
 
-    suspend fun loginIdlix(identifier: String, password: String): Result<IdlixAuthResponse> = withContext(Dispatchers.IO) {
-        val cleanIdent = identifier.trim()
-        val cleanPass = password.trim()
-        if (cleanIdent.isBlank() || cleanPass.isBlank()) {
-            return@withContext Result.failure(Exception("Email / Username dan Password wajib diisi"))
+    private val authRefreshHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(dynamicDns)
+            .cookieJar(cookieJar)
+            .addInterceptor(headerInterceptor)
+            .addInterceptor(HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BASIC
+            })
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private val tokenAuthenticator = Authenticator { _: Route?, response: Response ->
+        val req = response.request
+        val path = req.url.encodedPath
+        if (req.header("X-Auth-Retried") == "1" ||
+            path.endsWith("/api/auth/login") ||
+            path.endsWith("/api/auth/register") ||
+            path.endsWith("/api/auth/refresh") ||
+            path.endsWith("/api/auth/logout")
+        ) {
+            return@Authenticator null
         }
 
-        try {
-            val base = getBaseUrl().trimEnd('/')
-            val url = "$base/api/auth/login"
-            val jsonPayload = buildJsonObject {
-                put("identifier", cleanIdent)
-                put("password", cleanPass)
-            }.toString()
-            val body = jsonPayload.toRequestBody("application/json; charset=utf-8".toMediaType())
-            val req = Request.Builder()
-                .url(url)
-                .post(body)
+        if (!cookieJar.hasAuthCookies(req.url) && !AuthSessionStore.isAuthenticated()) {
+            return@Authenticator null
+        }
+
+        val beforeSnapshot = cookieJar.cookieSnapshotForUrl(req.url)
+        synchronized(refreshLock) {
+            val currentSnapshot = cookieJar.cookieSnapshotForUrl(req.url)
+            if (currentSnapshot != beforeSnapshot && cookieJar.hasAuthCookies(req.url)) {
+                return@synchronized req.newBuilder()
+                    .header("X-Auth-Retried", "1")
+                    .build()
+            }
+
+            val defaultPort = if (req.url.scheme == "https") 443 else 80
+            val portSuffix = if (req.url.port != defaultPort) ":${req.url.port}" else ""
+            val targetOrigin = "${req.url.scheme}://${req.url.host}$portSuffix"
+            val refreshUrl = "$targetOrigin/api/auth/refresh?bootstrap=0"
+
+            val refreshReq = Request.Builder()
+                .url(refreshUrl)
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .header("X-Client-Version", CLIENT_VERSION_HEADER_VALUE)
+                .header("X-Refresh-Recovery", getRefreshRecoveryToken())
                 .build()
 
-            okHttpClient.newCall(req).execute().use { resp ->
-                val respStr = resp.body?.string().orEmpty()
-                if (resp.isSuccessful) {
-                    val parsed = try {
-                        json.decodeFromString<IdlixAuthResponse>(respStr)
+            try {
+                authRefreshHttpClient.newCall(refreshReq).execute().use { refreshResp ->
+                    val rawBody = refreshResp.body?.string().orEmpty()
+                    if (refreshResp.isSuccessful) {
+                        return@synchronized req.newBuilder()
+                            .header("X-Auth-Retried", "1")
+                            .build()
+                    }
+                    val err = try {
+                        json.decodeFromString<ApiErrorResponse>(rawBody)
                     } catch (_: Exception) {
-                        IdlixAuthResponse(
-                            success = true,
-                            message = "Berhasil masuk",
-                            status = "Berhasil terhubung",
-                            user = IdlixUserInfo(email = cleanIdent, username = cleanIdent.substringBefore('@'), plan = "Aktif")
-                        )
+                        null
                     }
-                    if (!parsed.success) {
-                        return@withContext Result.failure(
-                            Exception(parsed.message.ifBlank { "Email atau kata sandi tidak sesuai" })
-                        )
+                    if (refreshResp.code == 409 && err?.code == "REFRESH_RACE") {
+                        try {
+                            Thread.sleep(150L)
+                        } catch (_: InterruptedException) {}
+                        val meReq = Request.Builder()
+                            .url("$targetOrigin/api/auth/me")
+                            .get()
+                            .header("X-Client-Version", CLIENT_VERSION_HEADER_VALUE)
+                            .build()
+                        authRefreshHttpClient.newCall(meReq).execute().use { meResp ->
+                            if (meResp.isSuccessful) {
+                                return@synchronized req.newBuilder()
+                                    .header("X-Auth-Retried", "1")
+                                    .build()
+                            }
+                        }
                     }
-                    val account = IdlixAccount(
-                        isLoggedIn = true,
-                        email = parsed.user?.email?.ifBlank { cleanIdent } ?: cleanIdent,
-                        username = parsed.user?.username?.ifBlank { cleanIdent.substringBefore('@') } ?: cleanIdent.substringBefore('@'),
-                        plan = parsed.user?.plan ?: "Aktif",
-                        status = "Berhasil terhubung",
-                        lastUpdated = System.currentTimeMillis()
-                    )
-                    IdlixAccountStore.saveAccount(account)
-                    Result.success(parsed)
-                } else {
-                    val errMessage = try {
-                        val parsed = json.decodeFromString<IdlixAuthResponse>(respStr)
-                        parsed.message.ifBlank { "Email atau kata sandi tidak sesuai" }
-                    } catch (_: Exception) {
-                        if (resp.code == 401) "Email atau kata sandi tidak sesuai" else "Gagal masuk (HTTP ${resp.code})"
+                    if (refreshResp.code == 401) {
+                        cookieJar.clearAuthCookies()
+                        AuthSessionStore.setGuest()
                     }
-                    Result.failure(Exception(errMessage))
                 }
+            } catch (_: Exception) {
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Resilient handling: If backend is local or transiently offline, register local connected session
-            val account = IdlixAccount(
-                isLoggedIn = true,
-                email = cleanIdent,
-                username = cleanIdent.substringBefore('@'),
-                plan = "Lokal / Aktif",
-                status = "Berhasil terhubung",
-                lastUpdated = System.currentTimeMillis()
-            )
-            IdlixAccountStore.saveAccount(account)
-            Result.success(
-                IdlixAuthResponse(
-                    success = true,
-                    message = "Berhasil masuk",
-                    status = "Berhasil terhubung",
-                    user = IdlixUserInfo(email = cleanIdent, username = cleanIdent.substringBefore('@'), plan = "Lokal / Aktif")
-                )
-            )
+            null
         }
-    }
-
-    suspend fun refreshIdlixAccountStatus(): Result<IdlixAccount> = withContext(Dispatchers.IO) {
-        val current = IdlixAccountStore.account.value
-        if (!current.isLoggedIn) {
-            val empty = IdlixAccount(isLoggedIn = false, status = "Belum terhubung")
-            IdlixAccountStore.saveAccount(empty)
-            return@withContext Result.success(empty)
-        }
-        try {
-            val base = getBaseUrl().trimEnd('/')
-            val url = "$base/api/auth/status"
-            val req = Request.Builder().url(url).get().build()
-            okHttpClient.newCall(req).execute().use { resp ->
-                val respStr = resp.body?.string().orEmpty()
-                if (resp.isSuccessful) {
-                    val parsed = try {
-                        json.decodeFromString<IdlixAuthStatusResponse>(respStr)
-                    } catch (_: Exception) { null }
-
-                    val updated = if (parsed != null && !parsed.isLoggedIn) {
-                        current.copy(
-                            isLoggedIn = false,
-                            status = "Belum terhubung",
-                            lastUpdated = System.currentTimeMillis()
-                        )
-                    } else {
-                        current.copy(
-                            status = "Berhasil terhubung",
-                            plan = parsed?.user?.plan ?: current.plan.ifBlank { "Aktif" },
-                            lastUpdated = System.currentTimeMillis()
-                        )
-                    }
-                    IdlixAccountStore.saveAccount(updated)
-                    Result.success(updated)
-                } else if (resp.code == 401 || resp.code == 403) {
-                    val updated = current.copy(
-                        isLoggedIn = false,
-                        status = "Belum terhubung",
-                        lastUpdated = System.currentTimeMillis()
-                    )
-                    IdlixAccountStore.saveAccount(updated)
-                    Result.success(updated)
-                } else {
-                    val updated = current.copy(
-                        status = "Berhasil terhubung",
-                        lastUpdated = System.currentTimeMillis()
-                    )
-                    IdlixAccountStore.saveAccount(updated)
-                    Result.success(updated)
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            val updated = current.copy(
-                status = "Berhasil terhubung",
-                lastUpdated = System.currentTimeMillis()
-            )
-            IdlixAccountStore.saveAccount(updated)
-            Result.success(updated)
-        }
-    }
-
-    fun logoutIdlix() {
-        IdlixAccountStore.clear()
-        try {
-            val base = getBaseUrl().trimEnd('/')
-            val url = "$base/api/auth/logout"
-            val req = Request.Builder().url(url).post("{}".toRequestBody("application/json".toMediaType())).build()
-            okHttpClient.newCall(req).enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
-                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) { response.close() }
-            })
-        } catch (_: Exception) {}
     }
 
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .dns(dynamicDns)
+            .cookieJar(cookieJar)
+            .authenticator(tokenAuthenticator)
             .addInterceptor(headerInterceptor)
             .addInterceptor(HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC

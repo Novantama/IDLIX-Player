@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
 import com.idlix.data.model.EpisodeItem
 import com.idlix.data.model.MovieDetail
+import com.idlix.data.model.PlaybackVerificationChallenge
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.Season
 import com.idlix.data.model.SeriesDetail
@@ -22,6 +23,7 @@ import com.idlix.data.util.SubdlTitleCleaner
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -80,7 +82,10 @@ data class DetailUiState(
     val isBookmarked: Boolean = false,
 
     // Offline downloads keyed by contentId (movie id / episode id)
-    val downloads: Map<String, OfflineDownloadItem> = emptyMap()
+    val downloads: Map<String, OfflineDownloadItem> = emptyMap(),
+
+    // Turnstile security verification challenge (if required by upstream)
+    val pendingVerificationChallenge: PlaybackVerificationChallenge? = null
 )
 
 class DetailViewModel(
@@ -116,10 +121,45 @@ class DetailViewModel(
     private var playbackJob: Job? = null
     private var resolveNextEpisodeJob: Job? = null
     private var seasonLoadJob: Job? = null
+    private var loadedRequestKey: String? = null
+    private var pendingVerificationDeferred: CompletableDeferred<String?>? = null
 
-    fun loadDetail(contentType: String, slug: String) {
+    fun submitVerificationToken(token: String?) {
+        _uiState.value = _uiState.value.copy(pendingVerificationChallenge = null)
+        pendingVerificationDeferred?.complete(token)
+        pendingVerificationDeferred = null
+    }
+
+    fun loadDetail(
+        contentType: String,
+        slug: String,
+        autoPlay: Boolean = false,
+        resumeContentId: String? = null,
+        resumeSeasonNumber: Int? = null,
+        resumeEpisodeNumber: Int? = null
+    ) {
+        val requestKey = "$contentType|$slug|${resumeContentId.orEmpty()}|${resumeSeasonNumber ?: ""}|${resumeEpisodeNumber ?: ""}"
+        val isFirstLoadForRequest = loadedRequestKey != requestKey
+        if (!isFirstLoadForRequest && (_uiState.value.movie != null || _uiState.value.series != null) && _uiState.value.detailError == null) {
+            return
+        }
+        loadedRequestKey = requestKey
+        val shouldTriggerAutoPlay = autoPlay && isFirstLoadForRequest
+
         viewModelScope.launch {
-            val bookmarkKey = "${if (contentType == "episode" || contentType == "tv_series") "series" else contentType}:$slug"
+            val allHistory = historyStore.getAllHistory()
+            val historyItem = allHistory.firstOrNull { item ->
+                (!resumeContentId.isNullOrBlank() && item.contentId == resumeContentId) ||
+                    (slug.isNotBlank() && (item.slug == slug || item.contentId == slug))
+            }
+            val targetContentId = resumeContentId?.takeIf { it.isNotBlank() } ?: historyItem?.contentId
+            val targetSeasonNum = resumeSeasonNumber ?: historyItem?.seasonNumber
+            val targetEpisodeNum = resumeEpisodeNumber ?: historyItem?.episodeNumber
+            val effectiveSlug = historyItem?.slug?.takeIf { it.isNotBlank() }
+                ?: slug.takeIf { it.isNotBlank() && it != targetContentId }
+                ?: slug
+
+            val bookmarkKey = "${if (contentType == "episode" || contentType == "tv_series") "series" else contentType}:$effectiveSlug"
             val savedBookmark = bookmarkPrefs.getBoolean(bookmarkKey, false)
             _uiState.value = _uiState.value.copy(
                 isLoadingDetail = true,
@@ -129,7 +169,7 @@ class DetailViewModel(
 
             try {
                 if (contentType == "tv_series" || contentType == "series" || contentType == "episode") {
-                    val series = repository.getSeriesDetail(slug)
+                    val series = repository.getSeriesDetail(effectiveSlug)
                     if (series != null) {
                         currentContentType = "episode"
                         currentContentTitle = series.title
@@ -137,16 +177,43 @@ class DetailViewModel(
                         val allSeasons = series.seasons
                         val defaultSeason = series.defaultSeason
                         val defaultSeasonNum = defaultSeason?.seasonNumber
-                        val initialSeason = allSeasons.firstOrNull { it.seasonNumber == defaultSeasonNum }
+                        val initialSeason = (targetSeasonNum?.let { num ->
+                            allSeasons.firstOrNull { it.seasonNumber == num }
+                        })
+                            ?: allSeasons.firstOrNull { it.seasonNumber == defaultSeasonNum }
                             ?: defaultSeason?.let { Season(id = it.id, seasonNumber = it.seasonNumber, name = it.name) }
-                            ?: allSeasons.firstOrNull() ?: Season(
-                                seasonNumber = defaultSeason?.seasonNumber ?: 1,
-                                name = defaultSeason?.name ?: "Season 1"
+                            ?: allSeasons.firstOrNull()
+                            ?: Season(
+                                seasonNumber = targetSeasonNum ?: defaultSeason?.seasonNumber ?: 1,
+                                name = defaultSeason?.name ?: "Season ${targetSeasonNum ?: 1}"
                             )
-                        val initialEpisodes = defaultSeason?.episodes ?: emptyList()
-                        val firstEp = initialEpisodes.firstOrNull()
+
+                        var initialEpisodes = if (defaultSeason != null && defaultSeason.seasonNumber == initialSeason.seasonNumber) {
+                            defaultSeason.episodes
+                        } else {
+                            emptyList()
+                        }
+                        if (initialEpisodes.isEmpty()) {
+                            try {
+                                val epRes = repository.getEpisodeDetail(
+                                    series.slug,
+                                    initialSeason.seasonNumber,
+                                    targetEpisodeNum ?: 1
+                                )
+                                initialEpisodes = epRes?.season?.episodes ?: emptyList()
+                            } catch (e: Exception) {
+                                Log.w("DetailViewModel", "Failed to load resume season episodes: ${e.message}")
+                            }
+                        }
+
+                        val matchedEp = initialEpisodes.firstOrNull {
+                            !targetContentId.isNullOrBlank() && it.id == targetContentId
+                        } ?: initialEpisodes.firstOrNull {
+                            targetEpisodeNum != null && it.episodeNumber == targetEpisodeNum
+                        } ?: initialEpisodes.firstOrNull()
+
                         currentSeasonNumber = initialSeason.seasonNumber
-                        currentEpisodeNumber = firstEp?.episodeNumber
+                        currentEpisodeNumber = matchedEp?.episodeNumber
 
                         _uiState.value = _uiState.value.copy(
                             isLoadingDetail = false,
@@ -154,8 +221,14 @@ class DetailViewModel(
                             movie = null,
                             selectedSeason = initialSeason,
                             episodes = initialEpisodes,
-                            selectedEpisode = firstEp
+                            selectedEpisode = matchedEp,
+                            playingEpisode = if (shouldTriggerAutoPlay) matchedEp else _uiState.value.playingEpisode,
+                            playingSeasonNumber = if (shouldTriggerAutoPlay) initialSeason.seasonNumber else _uiState.value.playingSeasonNumber
                         )
+
+                        if (shouldTriggerAutoPlay && matchedEp != null) {
+                            playEpisode(series, initialSeason.seasonNumber, matchedEp)
+                        }
                     } else {
                         _uiState.value = _uiState.value.copy(
                             isLoadingDetail = false,
@@ -163,7 +236,7 @@ class DetailViewModel(
                         )
                     }
                 } else {
-                    val movie = repository.getMovieDetail(slug)
+                    val movie = repository.getMovieDetail(effectiveSlug)
                     if (movie != null) {
                         currentContentType = "movie"
                         currentContentTitle = movie.title
@@ -176,6 +249,9 @@ class DetailViewModel(
                             series = null,
                             episodes = emptyList()
                         )
+                        if (shouldTriggerAutoPlay) {
+                            playMovie(movie)
+                        }
                     } else {
                         _uiState.value = _uiState.value.copy(
                             isLoadingDetail = false,
@@ -387,6 +463,20 @@ class DetailViewModel(
                     contentTitle = title,
                     onCountdown = { sec ->
                         _uiState.value = _uiState.value.copy(countdownSeconds = sec)
+                    },
+                    onVerificationRequired = { challenge ->
+                        val deferred = CompletableDeferred<String?>()
+                        pendingVerificationDeferred?.cancel()
+                        pendingVerificationDeferred = deferred
+                        _uiState.value = _uiState.value.copy(pendingVerificationChallenge = challenge)
+                        try {
+                            deferred.await()
+                        } finally {
+                            if (pendingVerificationDeferred === deferred) {
+                                pendingVerificationDeferred = null
+                            }
+                            _uiState.value = _uiState.value.copy(pendingVerificationChallenge = null)
+                        }
                     }
                 )
             }

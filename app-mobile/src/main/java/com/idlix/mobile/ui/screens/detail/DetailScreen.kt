@@ -1,9 +1,12 @@
 package com.idlix.mobile.ui.screens.detail
 
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -93,6 +96,10 @@ fun DetailScreen(
     slug: String,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    autoPlay: Boolean = false,
+    resumeContentId: String? = null,
+    resumeSeasonNumber: Int? = null,
+    resumeEpisodeNumber: Int? = null,
     viewModel: DetailViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -105,9 +112,45 @@ fun DetailScreen(
 
     val activity = remember(context) { context.findActivity() }
 
+    val turnstileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val token = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringExtra(com.idlix.player.ui.TurnstileVerificationActivity.EXTRA_TOKEN)
+        } else {
+            null
+        }
+        viewModel.submitVerificationToken(token)
+    }
+
+    val pendingChallenge = uiState.pendingVerificationChallenge
+    LaunchedEffect(pendingChallenge) {
+        if (pendingChallenge != null) {
+            val intent = com.idlix.player.ui.TurnstileVerificationActivity.createIntent(
+                context = context,
+                siteKey = pendingChallenge.siteKey,
+                action = pendingChallenge.action,
+                originUrl = pendingChallenge.originUrl,
+                title = context.getString(R.string.turnstile_title),
+                desc = context.getString(R.string.turnstile_desc),
+                cancelLabel = context.getString(R.string.cancel),
+                retryLabel = context.getString(R.string.retry),
+                failedFormat = context.getString(R.string.turnstile_failed_format)
+            )
+            turnstileLauncher.launch(intent)
+        }
+    }
+
     // Load media detail
-    LaunchedEffect(contentType, slug) {
-        viewModel.loadDetail(contentType, slug)
+    LaunchedEffect(contentType, slug, autoPlay, resumeContentId, resumeSeasonNumber, resumeEpisodeNumber) {
+        viewModel.loadDetail(
+            contentType = contentType,
+            slug = slug,
+            autoPlay = autoPlay,
+            resumeContentId = resumeContentId,
+            resumeSeasonNumber = resumeSeasonNumber,
+            resumeEpisodeNumber = resumeEpisodeNumber
+        )
     }
 
     // Handle orientation & system bars for Fullscreen Mode

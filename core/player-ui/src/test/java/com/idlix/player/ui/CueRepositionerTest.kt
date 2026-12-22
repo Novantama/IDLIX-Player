@@ -42,5 +42,40 @@ class CueRepositionerTest {
         assertEquals(1, result.size)
         assertEquals("Line 1\nLine 2", result[0].text.toString())
     }
+
+    @Test
+    fun testNegativeLineNumberCueConvertedToFractionFromBottom() {
+        val cue = Cue.Builder()
+            .setText("Bottom VTT")
+            .setLine(-1f, Cue.LINE_TYPE_NUMBER)
+            .build()
+        val app = PlayerAppearance(
+            subtitlePosX = PlayerAppearance.DEFAULT_POS_X,
+            subtitlePosY = PlayerAppearance.DEFAULT_POS_Y
+        )
+        val result = CueRepositioner.reposition(listOf(cue), app)
+        assertEquals(1, result.size)
+        val rCue = result[0]
+        assertEquals(Cue.LINE_TYPE_FRACTION, rCue.lineType)
+        assertEquals(Cue.ANCHOR_TYPE_END, rCue.lineAnchor)
+        assertEquals(PlayerAppearance.DEFAULT_POS_Y, rCue.line, 0.001f)
+    }
+
+    @Test
+    fun testPositiveLineNumberCueConvertedToFraction() {
+        val cue = Cue.Builder()
+            .setText("Top VTT")
+            .setLine(1f, Cue.LINE_TYPE_NUMBER)
+            .build()
+        val app = PlayerAppearance(
+            subtitlePosX = PlayerAppearance.DEFAULT_POS_X,
+            subtitlePosY = PlayerAppearance.DEFAULT_POS_Y
+        )
+        val result = CueRepositioner.reposition(listOf(cue), app)
+        assertEquals(1, result.size)
+        val rCue = result[0]
+        assertEquals(Cue.LINE_TYPE_FRACTION, rCue.lineType)
+        assertEquals(0.135f, rCue.line, 0.001f)
+    }
 }
 

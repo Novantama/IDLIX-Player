@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.idlix.data.local.PlayerAppearanceStore.init(this)
         enableEdgeToEdge()
 
         setContent {

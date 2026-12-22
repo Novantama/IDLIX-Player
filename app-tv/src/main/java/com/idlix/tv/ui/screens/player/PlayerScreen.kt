@@ -1,9 +1,12 @@
 package com.idlix.tv.ui.screens.player
 
+import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
 import android.view.KeyEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -172,6 +175,35 @@ fun PlayerScreen(
     val playButtonFocusRequester = remember { FocusRequester() }
 
     var activePlayer: ExoPlayer? by remember { mutableStateOf(null) }
+
+    val turnstileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val token = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringExtra(com.idlix.player.ui.TurnstileVerificationActivity.EXTRA_TOKEN)
+        } else {
+            null
+        }
+        viewModel.submitVerificationToken(token)
+    }
+
+    val pendingChallenge = uiState.pendingVerificationChallenge
+    LaunchedEffect(pendingChallenge) {
+        if (pendingChallenge != null) {
+            val intent = com.idlix.player.ui.TurnstileVerificationActivity.createIntent(
+                context = context,
+                siteKey = pendingChallenge.siteKey,
+                action = pendingChallenge.action,
+                originUrl = pendingChallenge.originUrl,
+                title = context.getString(R.string.turnstile_title),
+                desc = context.getString(R.string.turnstile_desc),
+                cancelLabel = context.getString(R.string.cancel),
+                retryLabel = context.getString(R.string.try_again),
+                failedFormat = context.getString(R.string.turnstile_failed_format)
+            )
+            turnstileLauncher.launch(intent)
+        }
+    }
 
     LaunchedEffect(contentType, contentId) {
         viewModel.loadStream(
@@ -645,6 +677,7 @@ fun PlayerScreen(
                     PlayerView(ctx).apply {
                         player = exoPlayer
                         useController = false
+                        setBackgroundColor(appearance.backgroundColor)
                         setShutterBackgroundColor(appearance.backgroundColor)
                         subtitleView?.visibility = android.view.View.GONE
                     }
@@ -653,6 +686,7 @@ fun PlayerScreen(
                     if (view.player != exoPlayer) {
                         view.player = exoPlayer
                     }
+                    view.setBackgroundColor(appearance.backgroundColor)
                     view.setShutterBackgroundColor(appearance.backgroundColor)
                 },
                 modifier = Modifier.fillMaxSize()

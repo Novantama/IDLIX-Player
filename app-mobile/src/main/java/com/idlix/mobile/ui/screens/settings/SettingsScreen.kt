@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -86,23 +85,14 @@ import com.idlix.mobile.ui.theme.TextWhite
 fun SettingsScreen(
     onBackClick: () -> Unit,
     onOpenSubtitlePositionEditor: () -> Unit = {},
+    onNavigateToAccount: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val updateState by AppUpdateManager.state.collectAsState()
-    val accountState by viewModel.accountState.collectAsState()
+    val authState by viewModel.authState.collectAsState()
     var isSubdlKeyVisible by remember { mutableStateOf(false) }
-    var inputEmail by remember { mutableStateOf(accountState.email) }
-    var inputPassword by remember { mutableStateOf("") }
-    var isPasswordVisible by remember { mutableStateOf(false) }
-
-    LaunchedEffect(accountState.email, accountState.isLoggedIn) {
-        if (inputEmail.isEmpty() && accountState.email.isNotEmpty()) {
-            inputEmail = accountState.email
-        }
-        inputPassword = ""
-    }
 
     Column(
         modifier = Modifier
@@ -260,14 +250,18 @@ fun SettingsScreen(
                 }
             }
 
-            // Akun IDLIX Card (Sinkronisasi Profil & VIP)
+            // IDLIX Account Card (navigates to dedicated AccountScreen)
+            val authedUser = (authState as? com.idlix.data.model.AuthState.Authenticated)?.user
             Card(
                 colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onNavigateToAccount)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -278,204 +272,68 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Default.AccountCircle,
                                 contentDescription = null,
-                                tint = if (accountState.isLoggedIn) Color(0xFF4CAF50) else TextWhite,
-                                modifier = Modifier.size(26.dp)
+                                tint = if (authedUser != null) Color(0xFF4CAF50) else TextWhite,
+                                modifier = Modifier.size(30.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "Akun IDLIX",
+                                    text = authedUser?.effectiveName ?: stringResource(R.string.account_title),
                                     color = TextWhite,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Sinkronisasi profil, daftar favorit, dan akun VIP",
+                                    text = if (authedUser != null) {
+                                        authedUser.planDisplayLabel
+                                            ?: authedUser.email
+                                            ?: stringResource(R.string.account_connected_label)
+                                    } else {
+                                        stringResource(R.string.account_guest_desc)
+                                    },
                                     color = TextMuted,
                                     fontSize = 12.sp
                                 )
                             }
                         }
 
-                        // Status Pill
-                        val statusColor = if (accountState.isLoggedIn) Color(0xFF4CAF50) else TextMuted
-                        val statusBg = if (accountState.isLoggedIn) Color(0x224CAF50) else Color(0x1FFFFFFF)
+                        val statusColor = if (authedUser != null) Color(0xFF4CAF50) else TextMuted
+                        val statusBg = if (authedUser != null) Color(0x224CAF50) else Color(0x1FFFFFFF)
                         Box(
                             modifier = Modifier
                                 .background(statusBg, RoundedCornerShape(999.dp))
                                 .border(1.dp, statusColor.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .background(statusColor, RoundedCornerShape(3.dp))
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (accountState.isLoggedIn) "Terhubung" else "Belum terhubung",
-                                    color = statusColor,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                            Text(
+                                text = if (authedUser != null) {
+                                    if (authedUser.isSubscriberOrPremium) "VIP" else stringResource(R.string.account_connected_label)
+                                } else {
+                                    stringResource(R.string.account_guest_label)
+                                },
+                                color = statusColor,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 
-                    if (accountState.isLoggedIn) {
-                        // Logged in UI
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(SurfaceVariantDark, RoundedCornerShape(8.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(text = "Email Akun:", color = TextDim, fontSize = 12.sp)
-                                Text(
-                                    text = accountState.email.ifBlank { inputEmail },
-                                    color = TextWhite,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(text = "Status Koneksi:", color = TextDim, fontSize = 12.sp)
-                                Text(
-                                    text = accountState.status.ifBlank { "Berhasil terhubung" },
-                                    color = Color(0xFF4CAF50),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (accountState.plan.isNotBlank()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(text = "Status Akses:", color = TextDim, fontSize = 12.sp)
-                                    Text(
-                                        text = accountState.plan,
-                                        color = Color(0xFF64B5F6),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { viewModel.refreshAccountStatus() },
-                                enabled = !uiState.isRefreshingAccount,
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                if (uiState.isRefreshingAccount) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = IdlixRed)
-                                } else {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Perbarui", color = TextWhite, fontSize = 12.sp)
-                                }
-                            }
-
-                            Button(
-                                onClick = { viewModel.logoutIdlix() },
-                                colors = ButtonDefaults.buttonColors(containerColor = IdlixRed.copy(alpha = 0.8f)),
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Keluar", fontSize = 12.sp)
-                            }
-                        }
-                    } else {
-                        // Not logged in UI
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = inputEmail,
-                                onValueChange = { inputEmail = it },
-                                label = { Text("Email atau Username IDLIX", color = TextDim) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = SurfaceVariantDark,
-                                    unfocusedContainerColor = SurfaceVariantDark,
-                                    focusedBorderColor = IdlixRed,
-                                    unfocusedBorderColor = SurfaceVariantDark,
-                                    focusedTextColor = TextWhite,
-                                    unfocusedTextColor = TextWhite
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            OutlinedTextField(
-                                value = inputPassword,
-                                onValueChange = { inputPassword = it },
-                                label = { Text("Kata Sandi", color = TextDim) },
-                                singleLine = true,
-                                visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation('*'),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                trailingIcon = {
-                                    IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
-                                        Icon(
-                                            imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = if (isPasswordVisible) "Sembunyikan sandi" else "Tampilkan sandi",
-                                            tint = TextDim
-                                        )
-                                    }
-                                },
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = SurfaceVariantDark,
-                                    unfocusedContainerColor = SurfaceVariantDark,
-                                    focusedBorderColor = IdlixRed,
-                                    unfocusedBorderColor = SurfaceVariantDark,
-                                    focusedTextColor = TextWhite,
-                                    unfocusedTextColor = TextWhite
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            if (uiState.loginAccountError != null) {
-                                Text(
-                                    text = uiState.loginAccountError ?: "",
-                                    color = IdlixRed,
-                                    fontSize = 12.sp
-                                )
-                            }
-
-                            Button(
-                                onClick = { viewModel.loginIdlix(inputEmail, inputPassword) },
-                                enabled = !uiState.isLoggingInAccount,
-                                colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(vertical = 12.dp)
-                            ) {
-                                if (uiState.isLoggingInAccount) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = TextWhite)
-                                } else {
-                                    Text("Masuk ke Akun IDLIX", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            }
-                        }
+                    Button(
+                        onClick = onNavigateToAccount,
+                        colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = if (authedUser != null) stringResource(R.string.account_manage_button) else stringResource(R.string.account_sign_in_button),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }
 
-            // SubDL API Key Card
+            // SubDL API Key Card (BYOK Toggle)
             Card(
                 colors = CardDefaults.cardColors(containerColor = SurfaceDark),
                 shape = RoundedCornerShape(12.dp)
@@ -494,33 +352,74 @@ fun SettingsScreen(
                         fontSize = 12.sp
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    OutlinedTextField(
-                        value = uiState.subdlKey,
-                        onValueChange = { viewModel.updateSubdlKey(it) },
-                        label = { Text(stringResource(R.string.api_key_label), color = TextDim) },
-                        singleLine = true,
-                        visualTransformation = if (isSubdlKeyVisible) VisualTransformation.None else PasswordVisualTransformation('*'),
-                        trailingIcon = {
-                            IconButton(onClick = { isSubdlKeyVisible = !isSubdlKeyVisible }) {
-                                Icon(
-                                    imageVector = if (isSubdlKeyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (isSubdlKeyVisible) stringResource(R.string.hide_api_key) else stringResource(R.string.show_api_key),
-                                    tint = TextDim
-                                )
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = SurfaceVariantDark,
-                            unfocusedContainerColor = SurfaceVariantDark,
-                            focusedBorderColor = IdlixRed,
-                            unfocusedBorderColor = SurfaceVariantDark,
-                            focusedTextColor = TextWhite,
-                            unfocusedTextColor = TextWhite
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.selectSubdlMode(true) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = uiState.useDefaultSubdl,
+                            onClick = { viewModel.selectSubdlMode(true) },
+                            colors = RadioButtonDefaults.colors(selectedColor = IdlixRed, unselectedColor = TextDim)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Text(stringResource(R.string.subdl_mode_default), color = TextWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.subdl_mode_default_desc), color = TextDim, fontSize = 11.sp)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.selectSubdlMode(false) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = !uiState.useDefaultSubdl,
+                            onClick = { viewModel.selectSubdlMode(false) },
+                            colors = RadioButtonDefaults.colors(selectedColor = IdlixRed, unselectedColor = TextDim)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Text(stringResource(R.string.subdl_mode_custom), color = TextWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.subdl_mode_custom_desc), color = TextDim, fontSize = 11.sp)
+                        }
+                    }
+
+                    if (!uiState.useDefaultSubdl) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = uiState.customSubdlKey,
+                            onValueChange = { viewModel.updateCustomSubdlKey(it) },
+                            label = { Text(stringResource(R.string.api_key_label), color = TextDim) },
+                            singleLine = true,
+                            visualTransformation = if (isSubdlKeyVisible) VisualTransformation.None else PasswordVisualTransformation('*'),
+                            trailingIcon = {
+                                IconButton(onClick = { isSubdlKeyVisible = !isSubdlKeyVisible }) {
+                                    Icon(
+                                        imageVector = if (isSubdlKeyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (isSubdlKeyVisible) stringResource(R.string.hide_api_key) else stringResource(R.string.show_api_key),
+                                        tint = TextDim
+                                    )
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = SurfaceVariantDark,
+                                unfocusedContainerColor = SurfaceVariantDark,
+                                focusedBorderColor = IdlixRed,
+                                unfocusedBorderColor = SurfaceVariantDark,
+                                focusedTextColor = TextWhite,
+                                unfocusedTextColor = TextWhite
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     if (uiState.subdlTestResult != null) {
                         Spacer(modifier = Modifier.height(8.dp))

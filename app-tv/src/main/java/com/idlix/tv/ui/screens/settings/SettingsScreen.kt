@@ -37,7 +37,8 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import com.idlix.data.local.IdlixAccountStore
+import com.idlix.data.local.AuthSessionStore
+import com.idlix.data.model.AuthState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,6 +72,7 @@ import com.idlix.tv.R
 import com.idlix.data.api.ApiClient
 import com.idlix.data.model.SubdlResponse
 import com.idlix.data.repository.SubdlRepository
+import com.idlix.data.repository.SubdlTestResult
 import com.idlix.data.update.AppPlatform
 import com.idlix.data.update.AppUpdateManager
 import com.idlix.data.update.AppUpdateState
@@ -89,6 +91,7 @@ import okhttp3.Request
 @Composable
 fun SettingsScreen(
     onOpenSubtitlePositionEditor: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -104,8 +107,10 @@ fun SettingsScreen(
     var isTestingBackend by remember { mutableStateOf(false) }
     var isBackendTestSuccess by remember { mutableStateOf(false) }
 
-    var currentActiveApiKey by remember { mutableStateOf(SubdlRepository.getApiKey()) }
-    var inputApiKey by remember { mutableStateOf(currentActiveApiKey) }
+    var activeUseDefaultSubdl by remember { mutableStateOf(SubdlRepository.isUsingDefaultApiKey()) }
+    var useDefaultSubdl by remember { mutableStateOf(activeUseDefaultSubdl) }
+    var activeCustomApiKey by remember { mutableStateOf(SubdlRepository.getCustomApiKey()) }
+    var inputApiKey by remember { mutableStateOf(activeCustomApiKey) }
     var isApiKeyInputFocused by remember { mutableStateOf(false) }
     var isApiKeyVisible by remember { mutableStateOf(false) }
 
@@ -122,23 +127,8 @@ fun SettingsScreen(
     var saveMessage by remember { mutableStateOf<String?>(null) }
     val updateState by AppUpdateManager.state.collectAsState()
 
-    val accountState by IdlixAccountStore.account.collectAsState()
-    var inputEmail by remember { mutableStateOf(accountState.email) }
-    var inputPassword by remember { mutableStateOf("") }
-    var isEmailInputFocused by remember { mutableStateOf(false) }
-    var isPasswordInputFocused by remember { mutableStateOf(false) }
-    var isPasswordVisible by remember { mutableStateOf(false) }
-    var isAuthenticating by remember { mutableStateOf(false) }
-    var isRefreshingStatus by remember { mutableStateOf(false) }
-    var authFeedbackMessage by remember { mutableStateOf<String?>(null) }
-    var isAuthSuccess by remember { mutableStateOf(accountState.isLoggedIn) }
-
-    LaunchedEffect(accountState) {
-        if (inputEmail.isEmpty() && accountState.email.isNotEmpty()) {
-            inputEmail = accountState.email
-        }
-        isAuthSuccess = accountState.isLoggedIn
-    }
+    val authState by AuthSessionStore.authState.collectAsState()
+    val authedUser = (authState as? AuthState.Authenticated)?.user
 
     LaunchedEffect(Unit) {
         if (updateState !is AppUpdateState.ReadyToInstall) {
@@ -148,58 +138,6 @@ fun SettingsScreen(
                 currentVersion = BuildConfig.VERSION_NAME,
                 isManualCheck = false
             )
-        }
-    }
-
-    fun runLogin() {
-        if (inputEmail.isBlank() || inputPassword.isBlank()) {
-            authFeedbackMessage = "Masukkan email dan password terlebih dahulu"
-            isAuthSuccess = false
-            return
-        }
-        scope.launch {
-            isAuthenticating = true
-            authFeedbackMessage = "Sedang memverifikasi akun IDLIX..."
-            val res = ApiClient.loginIdlix(inputEmail, inputPassword)
-            isAuthenticating = false
-            res.fold(
-                onSuccess = {
-                    isAuthSuccess = true
-                    authFeedbackMessage = "Berhasil masuk! Status: Berhasil terhubung"
-                    inputPassword = ""
-                },
-                onFailure = { err ->
-                    isAuthSuccess = false
-                    authFeedbackMessage = err.localizedMessage ?: "Gagal masuk"
-                }
-            )
-        }
-    }
-
-    fun runRefreshStatus() {
-        scope.launch {
-            isRefreshingStatus = true
-            val res = ApiClient.refreshIdlixAccountStatus()
-            isRefreshingStatus = false
-            res.fold(
-                onSuccess = {
-                    isAuthSuccess = it.isLoggedIn
-                    authFeedbackMessage = if (it.isLoggedIn) "Status akun: Berhasil terhubung" else "Belum terhubung"
-                },
-                onFailure = { err ->
-                    isAuthSuccess = false
-                    authFeedbackMessage = err.localizedMessage ?: "Gagal memperbarui status akun"
-                }
-            )
-        }
-    }
-
-    fun runLogout() {
-        scope.launch {
-            ApiClient.logoutIdlix()
-            inputPassword = ""
-            authFeedbackMessage = "Berhasil keluar dari akun IDLIX"
-            isAuthSuccess = false
         }
     }
 
@@ -263,45 +201,24 @@ fun SettingsScreen(
     }
 
     // Test SubDL API Key
-    fun runTestSubdl(targetKey: String) {
+    fun runTestSubdl(useDefault: Boolean, targetKey: String) {
         scope.launch {
             isTestingSubdl = true
             subdlTestStatus = context.getString(R.string.subdl_testing)
             saveMessage = null
 
-            val testEndpoint = "https://api.subdl.com/api/v1/subtitles?api_key=${targetKey.trim()}&film_name=Avatar"
-
-            val result = withContext(Dispatchers.IO) {
-                try {
-                    val req = Request.Builder()
-                        .url(testEndpoint)
-                        .header("User-Agent", "Mozilla/5.0 (Android TV; Idlix)")
-                        .get()
-                        .build()
-                    ApiClient.okHttpClient.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            val body = resp.body?.string().orEmpty()
-                            val parsed = try {
-                                ApiClient.json.decodeFromString<SubdlResponse>(body)
-                            } catch (_: Exception) { null }
-
-                            if (parsed?.status == true) {
-                                Pair(true, context.getString(R.string.subdl_valid))
-                            } else {
-                                Pair(false, context.getString(R.string.subdl_quota_error))
-                            }
-                        } else {
-                            Pair(false, context.getString(R.string.subdl_invalid_http, resp.code))
-                        }
-                    }
-                } catch (e: Exception) {
-                    Pair(false, context.getString(R.string.subdl_failed_error, e.localizedMessage ?: ""))
-                }
+            val result = SubdlRepository.testSubdlConnection(useDefault = useDefault, customKey = targetKey)
+            val (ok, msg) = when (result) {
+                is SubdlTestResult.Success -> true to context.getString(R.string.subdl_valid)
+                SubdlTestResult.EmptyKey -> false to context.getString(R.string.subdl_failed_error, "API key kosong")
+                SubdlTestResult.QuotaOrInvalidResponse -> false to context.getString(R.string.subdl_quota_error)
+                is SubdlTestResult.HttpError -> false to context.getString(R.string.subdl_invalid_http, result.code)
+                is SubdlTestResult.NetworkError -> false to context.getString(R.string.subdl_failed_error, result.message ?: "")
             }
 
             isTestingSubdl = false
-            isSubdlTestSuccess = result.first
-            subdlTestStatus = result.second
+            isSubdlTestSuccess = ok
+            subdlTestStatus = msg
         }
     }
 
@@ -363,14 +280,14 @@ fun SettingsScreen(
         }
 
         // ==========================================
-        // Akun IDLIX (Sinkronisasi Profil & VIP)
+        // Akun IDLIX (Navigasi ke Halaman Akun & Sesi)
         // ==========================================
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(NetflixDarkCard, RoundedCornerShape(10.dp))
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -381,322 +298,66 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.Default.AccountCircle,
                         contentDescription = null,
-                        tint = if (accountState.isLoggedIn) Color(0xFF4CAF50) else NetflixWhite,
-                        modifier = Modifier.size(24.dp)
+                        tint = if (authedUser != null) Color(0xFF4CAF50) else NetflixWhite,
+                        modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Akun IDLIX",
+                            text = authedUser?.effectiveName ?: stringResource(R.string.account_title),
                             color = NetflixWhite,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Sinkronisasi profil, daftar favorit, riwayat tontonan, dan akun VIP",
+                            text = if (authedUser != null) {
+                                authedUser.planDisplayLabel ?: authedUser.email ?: "Terhubung"
+                            } else {
+                                "Masuk untuk sinkronisasi profil, sesi perangkat, dan tier VIP"
+                            },
                             color = NetflixLightGray,
                             fontSize = 12.sp
                         )
                     }
                 }
 
-                // Status Pill
-                val statusColor = if (accountState.isLoggedIn) Color(0xFF4CAF50) else NetflixLightGray
-                val statusBg = if (accountState.isLoggedIn) Color(0x224CAF50) else Color(0x22FFFFFF)
+                val statusColor = if (authedUser != null) Color(0xFF4CAF50) else NetflixLightGray
+                val statusBg = if (authedUser != null) Color(0x224CAF50) else Color(0x22FFFFFF)
                 Box(
                     modifier = Modifier
                         .background(statusBg, RoundedCornerShape(999.dp))
                         .border(1.dp, statusColor, RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(statusColor, RoundedCornerShape(3.dp))
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (accountState.isLoggedIn) "Berhasil terhubung" else "Belum terhubung",
-                            color = statusColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            if (accountState.isLoggedIn) {
-                // Logged in UI
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(NetflixBlack, RoundedCornerShape(8.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = "Email Akun:", color = NetflixLightGray, fontSize = 12.sp)
-                        Text(text = accountState.email.ifBlank { inputEmail }, color = NetflixWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = "Status Koneksi:", color = NetflixLightGray, fontSize = 12.sp)
-                        Text(text = "Berhasil terhubung", color = Color(0xFF4CAF50), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                    if (accountState.plan.isNotBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(text = "Status Akses:", color = NetflixLightGray, fontSize = 12.sp)
-                            Text(text = accountState.plan, color = Color(0xFF64B5F6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = { runRefreshStatus() },
-                        enabled = !isRefreshingStatus,
-                        colors = ButtonDefaults.colors(
-                            containerColor = NetflixBlack,
-                            focusedContainerColor = NetflixWhite,
-                            contentColor = NetflixWhite,
-                            focusedContentColor = NetflixBlack
-                        ),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isRefreshingStatus) "Memperbarui..." else "Perbarui Status",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = { runLogout() },
-                        colors = ButtonDefaults.colors(
-                            containerColor = NetflixBlack.copy(alpha = 0.5f),
-                            focusedContainerColor = NetflixRed,
-                            contentColor = NetflixLightGray,
-                            focusedContentColor = NetflixWhite
-                        ),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.ExitToApp,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Keluar", fontSize = 12.sp)
-                        }
-                    }
-                }
-            } else {
-                // Not logged in UI - Input fields
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Email / Identifier field
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .background(NetflixBlack, RoundedCornerShape(6.dp))
-                            .border(
-                                width = if (isEmailInputFocused) 2.dp else 1.dp,
-                                color = if (isEmailInputFocused) NetflixWhite else NetflixDarkCard,
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Email,
-                            contentDescription = null,
-                            tint = if (isEmailInputFocused) NetflixWhite else NetflixLightGray,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        BasicTextField(
-                            value = inputEmail,
-                            onValueChange = {
-                                inputEmail = it
-                                authFeedbackMessage = null
-                            },
-                            textStyle = TextStyle(
-                                color = NetflixWhite,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            cursorBrush = SolidColor(NetflixRed),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { isEmailInputFocused = it.isFocused },
-                            decorationBox = { inner ->
-                                if (inputEmail.isEmpty()) {
-                                    Text(
-                                        text = "Masukkan Email / Username IDLIX",
-                                        color = NetflixLightGray,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                                inner()
-                            }
-                        )
-                    }
-
-                    // Password field
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .background(NetflixBlack, RoundedCornerShape(6.dp))
-                            .border(
-                                width = if (isPasswordInputFocused) 2.dp else 1.dp,
-                                color = if (isPasswordInputFocused) NetflixWhite else NetflixDarkCard,
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = null,
-                            tint = if (isPasswordInputFocused) NetflixWhite else NetflixLightGray,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        BasicTextField(
-                            value = inputPassword,
-                            onValueChange = {
-                                inputPassword = it
-                                authFeedbackMessage = null
-                            },
-                            textStyle = TextStyle(
-                                color = NetflixWhite,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            cursorBrush = SolidColor(NetflixRed),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = {
-                                keyboardController?.hide()
-                                runLogin()
-                            }),
-                            singleLine = true,
-                            visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation('*'),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { isPasswordInputFocused = it.isFocused },
-                            decorationBox = { inner ->
-                                if (inputPassword.isEmpty()) {
-                                    Text(
-                                        text = "Masukkan Kata Sandi / Password",
-                                        color = NetflixLightGray,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                                inner()
-                            }
-                        )
-                    }
-                }
-
-                // Actions: Masuk & Show/Hide Password
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = {
-                            keyboardController?.hide()
-                            runLogin()
-                        },
-                        enabled = !isAuthenticating,
-                        colors = ButtonDefaults.colors(
-                            containerColor = NetflixRed,
-                            focusedContainerColor = NetflixWhite,
-                            contentColor = NetflixWhite,
-                            focusedContentColor = NetflixBlack
-                        ),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isAuthenticating) "Memverifikasi..." else "Masuk",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = { isPasswordVisible = !isPasswordVisible },
-                        colors = ButtonDefaults.colors(
-                            containerColor = NetflixBlack.copy(alpha = 0.5f),
-                            focusedContainerColor = NetflixWhite,
-                            contentColor = NetflixLightGray,
-                            focusedContentColor = NetflixBlack
-                        ),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isPasswordVisible) "Sembunyikan Password" else "Tampilkan Password",
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Auth feedback (notification / status)
-            if (authFeedbackMessage != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isAuthSuccess) Icons.Default.CheckCircle else Icons.Default.Error,
-                        contentDescription = null,
-                        tint = if (isAuthSuccess) Color(0xFF4CAF50) else NetflixRed,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = authFeedbackMessage ?: "",
-                        color = if (isAuthSuccess) Color(0xFF4CAF50) else NetflixRed,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        text = if (authedUser != null) {
+                            if (authedUser.isSubscriberOrPremium) "VIP" else "Terhubung"
+                        } else {
+                            "Tamu"
+                        },
+                        color = statusColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
+            }
+
+            Button(
+                onClick = onOpenAccount,
+                colors = ButtonDefaults.colors(
+                    containerColor = NetflixRed,
+                    focusedContainerColor = NetflixWhite,
+                    contentColor = NetflixWhite,
+                    focusedContentColor = NetflixBlack
+                ),
+                shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                modifier = Modifier.height(40.dp)
+            ) {
+                Text(
+                    text = if (authedUser != null) "Kelola Akun & Sesi Perangkat" else "Masuk ke Akun IDLIX",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -897,64 +558,113 @@ fun SettingsScreen(
                 fontSize = 12.sp
             )
 
-            // Input Field API Key
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(NetflixBlack, RoundedCornerShape(6.dp))
-                    .border(
-                        width = if (isApiKeyInputFocused) 2.dp else 1.dp,
-                        color = if (isApiKeyInputFocused) NetflixWhite else NetflixDarkCard,
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Key,
-                    contentDescription = null,
-                    tint = if (isApiKeyInputFocused) NetflixWhite else NetflixLightGray,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                BasicTextField(
-                    value = inputApiKey,
-                    onValueChange = {
-                        inputApiKey = it
-                        saveMessage = null
+            // SubDL BYOK Mode Toggle (Default Key vs Custom Key)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = {
+                        useDefaultSubdl = true
                         subdlTestStatus = null
+                        saveMessage = null
                     },
-                    textStyle = TextStyle(
-                        color = NetflixWhite,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                    colors = ButtonDefaults.colors(
+                        containerColor = if (useDefaultSubdl) NetflixRed else NetflixBlack,
+                        focusedContainerColor = NetflixWhite,
+                        contentColor = NetflixWhite,
+                        focusedContentColor = NetflixBlack
                     ),
-                    cursorBrush = SolidColor(NetflixRed),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
-                    singleLine = true,
-                    visualTransformation = if (isApiKeyVisible) VisualTransformation.None else PasswordVisualTransformation('*'),
+                    shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text(
+                        text = if (useDefaultSubdl) "✓ Key Bawaan" else "Key Bawaan",
+                        fontWeight = if (useDefaultSubdl) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        useDefaultSubdl = false
+                        subdlTestStatus = null
+                        saveMessage = null
+                    },
+                    colors = ButtonDefaults.colors(
+                        containerColor = if (!useDefaultSubdl) NetflixRed else NetflixBlack,
+                        focusedContainerColor = NetflixWhite,
+                        contentColor = NetflixWhite,
+                        focusedContentColor = NetflixBlack
+                    ),
+                    shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text(
+                        text = if (!useDefaultSubdl) "✓ API Key Sendiri (BYOK)" else "API Key Sendiri (BYOK)",
+                        fontWeight = if (!useDefaultSubdl) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            if (!useDefaultSubdl) {
+                // Input Field API Key
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { isApiKeyInputFocused = it.isFocused },
-                    decorationBox = { inner ->
-                        if (inputApiKey.isEmpty()) {
-                            Text(
-                                text = "subdl__your_api_key_here",
-                                color = NetflixLightGray,
-                                fontSize = 13.sp
-                            )
+                        .height(48.dp)
+                        .background(NetflixBlack, RoundedCornerShape(6.dp))
+                        .border(
+                            width = if (isApiKeyInputFocused) 2.dp else 1.dp,
+                            color = if (isApiKeyInputFocused) NetflixWhite else NetflixDarkCard,
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Key,
+                        contentDescription = null,
+                        tint = if (isApiKeyInputFocused) NetflixWhite else NetflixLightGray,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    BasicTextField(
+                        value = inputApiKey,
+                        onValueChange = {
+                            inputApiKey = it
+                            saveMessage = null
+                            subdlTestStatus = null
+                        },
+                        textStyle = TextStyle(
+                            color = NetflixWhite,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        cursorBrush = SolidColor(NetflixRed),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
+                        singleLine = true,
+                        visualTransformation = if (isApiKeyVisible) VisualTransformation.None else PasswordVisualTransformation('*'),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isApiKeyInputFocused = it.isFocused },
+                        decorationBox = { inner ->
+                            if (inputApiKey.isEmpty()) {
+                                Text(
+                                    text = "subdl__your_api_key_here",
+                                    color = NetflixLightGray,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            inner()
                         }
-                        inner()
-                    }
-                )
+                    )
+                }
             }
 
             // SubDL Actions
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
-                    onClick = { runTestSubdl(inputApiKey) },
+                    onClick = { runTestSubdl(useDefaultSubdl, inputApiKey) },
                     colors = ButtonDefaults.colors(
                         containerColor = NetflixBlack,
                         focusedContainerColor = NetflixWhite,
@@ -979,34 +689,36 @@ fun SettingsScreen(
                     }
                 }
 
-                Button(
-                    onClick = { isApiKeyVisible = !isApiKeyVisible },
-                    colors = ButtonDefaults.colors(
-                        containerColor = NetflixBlack.copy(alpha = 0.5f),
-                        focusedContainerColor = NetflixWhite,
-                        contentColor = NetflixLightGray,
-                        focusedContentColor = NetflixBlack
-                    ),
-                    shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (isApiKeyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isApiKeyVisible) "Sembunyikan" else "Tampilkan",
-                            fontSize = 12.sp
-                        )
+                if (!useDefaultSubdl) {
+                    Button(
+                        onClick = { isApiKeyVisible = !isApiKeyVisible },
+                        colors = ButtonDefaults.colors(
+                            containerColor = NetflixBlack.copy(alpha = 0.5f),
+                            focusedContainerColor = NetflixWhite,
+                            contentColor = NetflixLightGray,
+                            focusedContentColor = NetflixBlack
+                        ),
+                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                        modifier = Modifier.height(38.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (isApiKeyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isApiKeyVisible) "Sembunyikan" else "Tampilkan",
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
 
                 Button(
                     onClick = {
-                        inputApiKey = SubdlRepository.DEFAULT_API_KEY
+                        useDefaultSubdl = true
                         subdlTestStatus = null
                         saveMessage = null
                     },
@@ -1423,10 +1135,12 @@ fun SettingsScreen(
                     currentActiveUrl = ApiClient.getBaseUrl()
                     inputUrl = currentActiveUrl
 
-                    // Save SubDL Key
-                    SubdlRepository.setApiKey(inputApiKey)
-                    currentActiveApiKey = SubdlRepository.getApiKey()
-                    inputApiKey = currentActiveApiKey
+                    // Save SubDL Key (BYOK)
+                    SubdlRepository.setSubdlConfig(useDefault = useDefaultSubdl, customKey = inputApiKey)
+                    activeUseDefaultSubdl = SubdlRepository.isUsingDefaultApiKey()
+                    useDefaultSubdl = activeUseDefaultSubdl
+                    activeCustomApiKey = SubdlRepository.getCustomApiKey()
+                    inputApiKey = activeCustomApiKey
 
                     // Save DNS Provider
                     ApiClient.setDnsProvider(selectedDns)

@@ -66,5 +66,23 @@ class SubdlSearchTest {
         )
         assertEquals("https://dl.subdl.com/subtitle/12345.zip", sub2.cleanDownloadUrl)
     }
+
+    @Test
+    fun testByokToggleDefaultsAndSanitization() {
+        SubdlRepository.resetCacheForTesting()
+        assertTrue(SubdlRepository.isUsingDefaultApiKey())
+        assertEquals("", SubdlRepository.getCustomApiKey())
+
+        SubdlRepository.setSubdlConfig(useDefault = false, customKey = "  custom_user_key_123  ")
+        assertEquals(false, SubdlRepository.isUsingDefaultApiKey())
+        assertEquals("custom_user_key_123", SubdlRepository.getCustomApiKey())
+        assertEquals("custom_user_key_123", SubdlRepository.getApiKey())
+
+        // Resetting back to default preserves user's custom key for later toggle
+        SubdlRepository.setSubdlConfig(useDefault = true)
+        assertTrue(SubdlRepository.isUsingDefaultApiKey())
+        assertEquals("custom_user_key_123", SubdlRepository.getCustomApiKey())
+        SubdlRepository.resetCacheForTesting()
+    }
 }
 

@@ -9,7 +9,7 @@
 Native Android TV (Leanback + D-Pad) & Android Mobile (Material 3 + Offline HLS), terhubung otomatis ke Fastify Media Gateway di laptop, Raspberry Pi, atau VPS Anda.
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.15-e50914?style=for-the-badge&logo=github" alt="Latest Release v1.0.15" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.16-e50914?style=for-the-badge&logo=github" alt="Latest Release v1.0.16" /></a>
   <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-Android%20TV%20%7C%20Mobile-brightgreen?style=for-the-badge&logo=android" alt="Platforms" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin Compose" /></a>
   <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Backend-Fastify%20TS-orange?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
@@ -18,8 +18,8 @@ Native Android TV (Leanback + D-Pad) & Android Mobile (Material 3 + Offline HLS)
 
 <br />
 
-[**Unduh APK TV (v1.0.15)**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-TV-Modified.Auto-Detect.apk) &nbsp;•&nbsp;
-[**Unduh APK Mobile (v1.0.15)**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-Mobile-Modified.Auto-Detect.apk) &nbsp;•&nbsp;
+[**Unduh APK TV (v1.0.16)**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.16/IDLIX-TV-Modified.Auto-Detect.apk) &nbsp;•&nbsp;
+[**Unduh APK Mobile (v1.0.16)**](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.16/IDLIX-Mobile-Modified.Auto-Detect.apk) &nbsp;•&nbsp;
 [**Semua Rilis**](https://github.com/Novantama/IDLIX-Player/releases) &nbsp;•&nbsp;
 [**Panduan TV**](docs/PANDUAN_INSTALASI_TV.md) &nbsp;•&nbsp;
 [**Panduan Linux / VPS**](docs/PANDUAN_LINUX.md)
@@ -50,8 +50,8 @@ Semua file installer terbaru tersedia di [GitHub Releases](https://github.com/No
 
 | Platform | Versi | File Installer | Ukuran | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| **Android TV / Google TV** | **v1.0.15** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-TV-Modified.Auto-Detect.apk) | 22,1 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.15-success) |
-| **Android Mobile (HP / Tablet)** | **v1.0.15** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.15/IDLIX-Mobile-Modified.Auto-Detect.apk) | 23,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.15-success) |
+| **Android TV / Google TV** | **v1.0.16** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.16/IDLIX-TV-Modified.Auto-Detect.apk) | 21,2 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.16-success) |
+| **Android Mobile (HP / Tablet)** | **v1.0.16** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.16/IDLIX-Mobile-Modified.Auto-Detect.apk) | 22,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.16-success) |
 | **Backend API Gateway** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Info:** Metadata versi dan tautan unduhan otomatis dibaca dari [`releases.ini`](releases.ini). Jika Anda sudah memasang versi sebelumnya, cukup buka **Pengaturan → Cek Update** langsung dari aplikasi.
@@ -60,6 +60,13 @@ Semua file installer terbaru tersedia di [GitHub Releases](https://github.com/No
 
 ## Yang Baru
 
+- **v1.0.16 — Upstream z4, Akun & Sesi Perangkat, Turnstile Native, dan SubDL BYOK**
+  - Migrasi upstream default ke **`z4.idlixku.com`** lengkap dengan `buildRedeemCandidateUrls()` dan pesan error limit (`guest`/`network`/`account_daily`) yang informatif.
+  - **Halaman Akun Khusus (TV & Mobile)** dengan badge VIP/tier, daftar sesi perangkat aktif, cabut sesi tertentu, logout perangkat lain, dan dialog konfirmasi saat batas perangkat penuh (`AUTH_DEVICE_LIMIT_REACHED`).
+  - **Verifikasi Cloudflare Turnstile Native** (`TurnstileVerificationActivity` di proses terisolasi `:verify`) sehingga aman untuk TV & HP tanpa membuat proses utama crash.
+  - **Perbaikan *Continue Watching* Mobile** agar mengetuk kartu serial TV langsung membuka season/episode terakhir dan memutarnya otomatis.
+  - **Persistensi & SafeBounds Subtitle** (`synchronized` + `.commit()`, `minYForSize`, serta dukungan WebVTT `LINE_TYPE_NUMBER`).
+  - **SubDL BYOK Toggle** (pisahkan *Key Bawaan* vs *API Key Pribadi* tanpa mengekspos default key di UI).
 - **v1.0.15 — Offline Download HLS (Mobile)**
   - Unduh film dan episode serial dalam kualitas terbaik langsung ke penyimpanan internal aplikasi, lengkap dengan **subtitle lokal dan poster**.
   - Unduhan berjalan lewat **foreground service** dengan notifikasi progres yang mendukung **Jeda / Batal** dan otomatis melanjutkan dari segmen terakhir jika terputus.
@@ -229,7 +236,7 @@ File disimpan di penyimpanan internal aplikasi (<code>filesDir/offline_downloads
 <p>
 1. Pastikan server backend sedang menyala (<code>1-JALANKAN-SERVER.bat</code> / <code>./run-server.sh</code> / Docker).<br>
 2. Periksa file <code>.env</code> lokal di server sudah terisi dengan benar.<br>
-3. Pastikan aplikasi TV/HP sudah menggunakan rilis terbaru (<strong>v1.0.15</strong>).
+3. Pastikan aplikasi TV/HP sudah menggunakan rilis terbaru (<strong>v1.0.16</strong>).
 </p>
 </details>
 

@@ -13,6 +13,8 @@ export interface ResolvedPlaybackResult {
   subtitles: Array<{ lang: string; label: string; path: string }>;
   durationSec: number;
   videoId: string;
+  viewerTier?: string;
+  maxHeight?: number;
 }
 
 export class IdlixScraperEngine {
@@ -21,7 +23,7 @@ export class IdlixScraperEngine {
   private page: any = null;
   private isReady = false;
   private initPromise: Promise<void> | null = null;
-  private configuredBaseUrl = process.env.IDLIX_BASE_URL || 'https://z2.idlixku.com';
+  private configuredBaseUrl = process.env.IDLIX_BASE_URL || 'https://z4.idlixku.com';
   private baseUrl = this.configuredBaseUrl;
   private blockedRedirectDetected = false;
   private lastWarning: string | null = null;
@@ -333,8 +335,21 @@ export class IdlixScraperEngine {
 
   public async loginWithCredentials(
     ident: string,
-    pass: string
-  ): Promise<{ success: boolean; message: string; user?: any; status: string }> {
+    pass: string,
+    replaceExistingSessions = false,
+    clientFp?: string
+  ): Promise<{
+    httpStatus: number;
+    success: boolean;
+    message: string;
+    user?: any;
+    status: string;
+    error?: string;
+    code?: string;
+    limit?: number;
+    currentCount?: number;
+    retryAfter?: number;
+  }> {
     this.authIdentifier = ident.trim();
     this.authPassword = pass.trim();
     process.env.IDLIX_IDENTIFIER = this.authIdentifier;
@@ -342,51 +357,163 @@ export class IdlixScraperEngine {
 
     try {
       console.log(`[ScraperEngine] User login attempt with account: ${this.authIdentifier}`);
+      const payload: Record<string, any> = {
+        identifier: this.authIdentifier,
+        password: this.authPassword,
+      };
+      if (replaceExistingSessions === true) {
+        payload.replaceExistingSessions = true;
+      }
+
+      const authHeaders: Record<string, string> = {
+        'X-Client-Version': '1.9.0',
+      };
+      if (clientFp && clientFp.trim()) {
+        authHeaders['X-Client-Fp'] = clientFp.trim();
+      }
+
       const result = await this.executeFetch('/api/auth/login', {
         method: 'POST',
-        body: {
-          identifier: this.authIdentifier,
-          password: this.authPassword,
-          replaceExistingSessions: true,
-        },
+        body: payload,
+        headers: authHeaders,
       });
 
-      if (result.status === 200 && (result.data?.user || result.data?.token || result.data?.success !== false)) {
-        this.isLoggedIn = true;
-        this.loggedUser = result.data.user || {
-          email: this.authIdentifier,
-          username: this.authIdentifier.split('@')[0],
-          plan: 'VIP / Active',
-        };
-        console.log(`[ScraperEngine] Login success for ${this.authIdentifier}`);
-        return {
-          success: true,
-          message: 'Berhasil masuk',
-          status: 'Berhasil terhubung',
-          user: this.loggedUser,
-        };
-      } else {
-        this.isLoggedIn = false;
-        this.loggedUser = null;
-        const errMsg =
-          result.data?.message ||
-          result.data?.error ||
-          (result.status === 401 ? 'Email atau kata sandi tidak sesuai' : `Gagal masuk (${result.status})`);
-        return {
-          success: false,
-          message: errMsg,
-          status: 'Gagal terhubung',
-        };
+      if (result.status >= 200 && result.status < 300) {
+        let user = result.data?.user || null;
+        if (!user) {
+          try {
+            const meRes = await this.executeFetch('/api/auth/me', {
+              headers: { 'X-Client-Version': '1.9.0' },
+            });
+            if (meRes.status >= 200 && meRes.status < 300 && meRes.data?.user) {
+              user = meRes.data.user;
+            }
+          } catch (_) {}
+        }
+
+        if (user || result.data?.token || result.data?.success !== false) {
+          this.isLoggedIn = true;
+          this.loggedUser = user || {
+            email: this.authIdentifier,
+            username: this.authIdentifier.split('@')[0],
+          };
+          console.log(`[ScraperEngine] Login success for ${this.authIdentifier}`);
+          return {
+            httpStatus: 200,
+            success: true,
+            message: 'Berhasil masuk',
+            status: 'Berhasil terhubung',
+            user: this.loggedUser,
+          };
+        }
       }
+
+      this.isLoggedIn = false;
+      this.loggedUser = null;
+      const errMsg =
+        result.data?.error ||
+        result.data?.message ||
+        (result.status === 401 ? 'Email atau kata sandi tidak sesuai' : `Gagal masuk (${result.status})`);
+      return {
+        httpStatus: result.status || 401,
+        success: false,
+        message: errMsg,
+        error: errMsg,
+        code: result.data?.code,
+        limit: result.data?.limit,
+        currentCount: result.data?.currentCount,
+        retryAfter: result.data?.retryAfter,
+        status: 'Gagal terhubung',
+      };
     } catch (err: any) {
       this.isLoggedIn = false;
       this.loggedUser = null;
+      const errMsg = err?.message || 'Gagal menghubungi server autentikasi IDLIX';
       return {
+        httpStatus: 500,
         success: false,
-        message: err?.message || 'Gagal menghubungi server autentikasi IDLIX',
+        message: errMsg,
+        error: errMsg,
         status: 'Gagal terhubung',
       };
     }
+  }
+
+  public async getAuthMe(): Promise<{ status: number; data: any }> {
+    const result = await this.executeFetch('/api/auth/me', {
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+    if (result.status >= 200 && result.status < 300 && result.data?.user) {
+      this.isLoggedIn = true;
+      this.loggedUser = result.data.user;
+    } else if (result.status === 401) {
+      this.isLoggedIn = false;
+      this.loggedUser = null;
+    }
+    return result;
+  }
+
+  public async refreshAuthSession(bootstrap = '0'): Promise<{ status: number; data: any }> {
+    const result = await this.executeFetch(`/api/auth/refresh?bootstrap=${encodeURIComponent(bootstrap)}`, {
+      method: 'POST',
+      body: {},
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+    if (result.status === 401) {
+      this.isLoggedIn = false;
+      this.loggedUser = null;
+    }
+    return result;
+  }
+
+  public async logoutWithScope(scope: 'local' | 'everywhere' = 'local'): Promise<{ status: number; success: boolean; message: string; data?: any }> {
+    let upstreamStatus = 200;
+    let upstreamData: any = null;
+    try {
+      const res = await this.executeFetch('/api/auth/logout', {
+        method: 'POST',
+        body: { scope },
+        headers: { 'X-Client-Version': '1.9.0' },
+      });
+      upstreamStatus = res.status;
+      upstreamData = res.data;
+    } catch (_) {}
+
+    this.isLoggedIn = false;
+    this.loggedUser = null;
+    this.authIdentifier = '';
+    this.authPassword = '';
+    delete process.env.IDLIX_IDENTIFIER;
+    delete process.env.IDLIX_PASSWORD;
+
+    return {
+      status: upstreamStatus,
+      success: true,
+      message: 'Berhasil keluar',
+      data: upstreamData,
+    };
+  }
+
+  public async getAuthSessions(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/auth/sessions', {
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async revokeAuthSession(sessionHandle: string): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/auth/sessions/revoke', {
+      method: 'POST',
+      body: { sessionHandle },
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async logoutOtherAuthSessions(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/auth/sessions/logout-others', {
+      method: 'POST',
+      body: {},
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
   }
 
   public getAuthStatus() {
@@ -797,11 +924,13 @@ export class IdlixScraperEngine {
       );
     }
 
-    // Step 4: Redeem HLS master playlist from Majorplay CDN
-    let redeemUrl = claimRes.redeemUrl || 'https://e2e.majorplay.net/api/play';
-    if (redeemUrl.startsWith('/watch')) {
-      redeemUrl = '/api' + redeemUrl;
-    }
+    // Step 4: Redeem HLS master playlist from Majorplay CDN / Idlix session redeem
+    const rawRedeemUrl = claimRes.redeemUrl || '/api/watch/session/redeem';
+    const redeemUrl = rawRedeemUrl.startsWith('http')
+      ? rawRedeemUrl
+      : rawRedeemUrl.startsWith('/api/')
+        ? rawRedeemUrl
+        : `/api${rawRedeemUrl.startsWith('/') ? '' : '/'}${rawRedeemUrl}`;
 
     const redeemResp = await this.redeemPlaybackUrl(redeemUrl, claimRes.claim, 'browser');
     const redeemData = redeemResp.data;
@@ -816,6 +945,8 @@ export class IdlixScraperEngine {
       subtitles: Array.isArray(redeemData.subtitles) ? redeemData.subtitles : [],
       durationSec: claimRes.durationSec || 0,
       videoId: claimRes.videoId || '',
+      viewerTier: claimRes.viewerTier || 'guest',
+      maxHeight: claimRes.maxHeight || 720,
     };
   }
 

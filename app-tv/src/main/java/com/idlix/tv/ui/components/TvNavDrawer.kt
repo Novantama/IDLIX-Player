@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
@@ -61,6 +62,7 @@ enum class NavItem(val labelRes: Int, val icon: ImageVector) {
     CONTINUE_WATCHING(R.string.continue_watching, Icons.Default.History),
     MOVIES(R.string.movies, Icons.Default.Movie),
     SERIES(R.string.series, Icons.Default.Tv),
+    ACCOUNT(R.string.account_title, Icons.Default.AccountCircle),
     SETTINGS(R.string.settings, Icons.Default.Settings)
 }
 

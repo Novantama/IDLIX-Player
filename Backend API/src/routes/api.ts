@@ -329,7 +329,7 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
 
   // Claim session
   const handleClaim = async (req: any, reply: any) => {
-    const { gateToken } = req.body || {};
+    const { gateToken, verificationToken } = req.body || {};
     if (!gateToken) {
       return reply.status(400).send({ error: 'gateToken is required' });
     }
@@ -341,12 +341,24 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       await engine.setDidCookie(did);
     }
 
+    const claimBody: Record<string, any> = { gateToken };
+    if (verificationToken && typeof verificationToken === 'string' && verificationToken.trim()) {
+      claimBody.verificationToken = verificationToken.trim();
+    }
+
     let result = await engine.executeFetch('/api/watch/session/claim', {
       method: 'POST',
-      body: { gateToken },
+      body: claimBody,
     });
 
-    if (result.status === 403 || result.status === 401) {
+    const errCode = result.data && typeof result.data === 'object' ? String(result.data.code || '') : '';
+    const isVerificationOrLimit =
+      errCode === 'VERIFICATION_REQUIRED' ||
+      errCode === 'TURNSTILE_REQUIRED' ||
+      errCode === 'RATE_LIMITED' ||
+      errCode.includes('LIMIT');
+
+    if ((result.status === 403 || result.status === 401) && !isVerificationOrLimit && !verificationToken) {
       req.log.warn(`[API] Claim returned ${result.status}, re-authenticating...`);
       await engine.ensureAuthenticated(true);
       if (did) {
@@ -354,7 +366,7 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       }
       result = await engine.executeFetch('/api/watch/session/claim', {
         method: 'POST',
-        body: { gateToken },
+        body: claimBody,
       });
     }
 
@@ -425,7 +437,7 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       return reply.status(400).send({ error: 'Valid http(s) url parameter is required' });
     }
 
-    const activeOrigin = engine.getSessionStatus().targetUrl || 'https://z2.idlixku.com';
+    const activeOrigin = engine.getSessionStatus().targetUrl || 'https://z4.idlixku.com';
     const rawRef = req.query.ref?.trim();
     const referer =
       rawRef && (rawRef.startsWith('http://') || rawRef.startsWith('https://'))
@@ -492,9 +504,9 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
         });
       }
 
-      if (upstreamRes.status === 403 && referer !== 'https://z2.idlixku.com/') {
+      if (upstreamRes.status === 403 && referer !== 'https://z4.idlixku.com/') {
         upstreamRes = await fetch(targetUrl, {
-          headers: buildHeaders('https://z2.idlixku.com/', true),
+          headers: buildHeaders('https://z4.idlixku.com/', true),
           redirect: 'follow',
           signal: AbortSignal.timeout(25000),
         });
@@ -627,7 +639,7 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       return reply.status(400).send({ error: 'url parameter is required' });
     }
 
-    const activeOrigin = engine.getSessionStatus().targetUrl || 'https://z2.idlixku.com';
+    const activeOrigin = engine.getSessionStatus().targetUrl || 'https://z4.idlixku.com';
     if (targetUrl.startsWith('/')) {
       targetUrl = `${activeOrigin}${targetUrl}`;
     }
@@ -983,12 +995,12 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       tv: {
         apkFound: fs.existsSync(tvApkPath),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/tv`,
-        cloudDownloadUrl: 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.13/IDLIX-TV-Modified.Auto-Detect.apk'
+        cloudDownloadUrl: 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.16/IDLIX-TV-Modified.Auto-Detect.apk'
       },
       mobile: {
         apkFound: fs.existsSync(mobileApkPath),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/mobile`,
-        cloudDownloadUrl: 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.12/IDLIX-Mobile-Modified.Auto-Detect.apk'
+        cloudDownloadUrl: 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.16/IDLIX-Mobile-Modified.Auto-Detect.apk'
       }
     };
   });
@@ -997,21 +1009,29 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
   // IDLIX User Account Authentication Endpoints
   // ==========================================
   const handleAuthLogin = async (req: any, reply: any) => {
-    const { identifier, email, username, password } = req.body || {};
+    const { identifier, email, username, password, replaceExistingSessions } = req.body || {};
     const targetIdent = identifier || email || username;
     if (!targetIdent || !password) {
       return reply.status(400).send({
         success: false,
+        error: 'Email / Username dan Password wajib diisi',
         message: 'Email / Username dan Password wajib diisi',
         status: 'Gagal terhubung'
       });
     }
 
-    const authResult = await engine.loginWithCredentials(targetIdent, password);
+    const clientFp = typeof req.headers['x-client-fp'] === 'string' ? req.headers['x-client-fp'] : undefined;
+    const authResult = await engine.loginWithCredentials(
+      targetIdent,
+      password,
+      replaceExistingSessions === true,
+      clientFp
+    );
+    const { httpStatus, ...payload } = authResult;
     if (authResult.success) {
-      return reply.send(authResult);
+      return reply.status(200).send(payload);
     } else {
-      return reply.status(401).send(authResult);
+      return reply.status(httpStatus || 401).send(payload);
     }
   };
 
@@ -1019,17 +1039,58 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     return reply.send(engine.getAuthStatus());
   };
 
-  const handleAuthLogout = async (_req: any, reply: any) => {
-    const res = await engine.logout();
-    return reply.send(res);
+  const handleAuthMe = async (_req: any, reply: any) => {
+    const res = await engine.getAuthMe();
+    return reply.status(res.status).send(res.data);
+  };
+
+  const handleAuthRefresh = async (req: any, reply: any) => {
+    const bootstrap = req.query?.bootstrap != null ? String(req.query.bootstrap) : '0';
+    const res = await engine.refreshAuthSession(bootstrap);
+    return reply.status(res.status).send(res.data);
+  };
+
+  const handleAuthLogout = async (req: any, reply: any) => {
+    const scope = req.body?.scope === 'everywhere' ? 'everywhere' : 'local';
+    const res = await engine.logoutWithScope(scope);
+    return reply.status(200).send(res);
+  };
+
+  const handleAuthSessions = async (_req: any, reply: any) => {
+    const res = await engine.getAuthSessions();
+    return reply.status(res.status).send(res.data);
+  };
+
+  const handleAuthRevokeSession = async (req: any, reply: any) => {
+    const { sessionHandle } = req.body || {};
+    if (!sessionHandle) {
+      return reply.status(400).send({ error: 'sessionHandle is required' });
+    }
+    const res = await engine.revokeAuthSession(String(sessionHandle));
+    return reply.status(res.status).send(res.data);
+  };
+
+  const handleAuthLogoutOthers = async (_req: any, reply: any) => {
+    const res = await engine.logoutOtherAuthSessions();
+    return reply.status(res.status).send(res.data);
   };
 
   fastify.post('/api/auth/login', handleAuthLogin);
   fastify.post('/auth/login', handleAuthLogin);
   fastify.get('/api/auth/status', handleAuthStatus);
   fastify.get('/auth/status', handleAuthStatus);
+  fastify.get('/api/auth/me', handleAuthMe);
+  fastify.get('/auth/me', handleAuthMe);
+  fastify.post('/api/auth/refresh', handleAuthRefresh);
+  fastify.post('/auth/refresh', handleAuthRefresh);
   fastify.post('/api/auth/logout', handleAuthLogout);
   fastify.post('/auth/logout', handleAuthLogout);
+  fastify.get('/api/auth/sessions', handleAuthSessions);
+  fastify.get('/auth/sessions', handleAuthSessions);
+  fastify.post('/api/auth/sessions/revoke', handleAuthRevokeSession);
+  fastify.post('/auth/sessions/revoke', handleAuthRevokeSession);
+  fastify.post('/api/auth/sessions/logout-others', handleAuthLogoutOthers);
+  fastify.post('/auth/sessions/logout-others', handleAuthLogoutOthers);
 
   // ==========================================
   // DNS-over-HTTPS (DoH) Settings & Diagnostics
@@ -1079,9 +1140,9 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     let targetHost = req.body?.hostname?.trim() || '';
     if (!targetHost) {
       try {
-        targetHost = new URL(engine.getSessionStatus().targetUrl || 'https://z3.idlixku.com').hostname;
+        targetHost = new URL(engine.getSessionStatus().targetUrl || 'https://z4.idlixku.com').hostname;
       } catch (_) {
-        targetHost = 'z3.idlixku.com';
+        targetHost = 'z4.idlixku.com';
       }
     }
     return resolveHostViaDoh(targetHost, provider);

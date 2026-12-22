@@ -11,6 +11,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.idlix.mobile.ui.screens.account.AccountScreen
 import com.idlix.mobile.ui.screens.detail.DetailScreen
 import com.idlix.mobile.ui.screens.home.HomeScreen
 import com.idlix.mobile.ui.screens.library.LibraryScreen
@@ -20,6 +21,8 @@ import com.idlix.mobile.ui.screens.search.SearchScreen
 import com.idlix.mobile.ui.screens.series.SeriesScreen
 import com.idlix.mobile.ui.screens.settings.SettingsScreen
 import com.idlix.mobile.ui.screens.settings.SubtitlePositionEditorScreen
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 
 @Composable
 fun AppMobileNavHost(
@@ -39,6 +42,19 @@ fun AppMobileNavHost(
             HomeScreen(
                 onNavigateToDetail = { contentType, slug ->
                     navController.navigate(MobileScreen.Detail.createRoute(contentType, slug))
+                },
+                onContinueWatchingClick = { item ->
+                    val slug = item.slug?.takeIf { it.isNotBlank() } ?: item.contentId
+                    navController.navigate(
+                        MobileScreen.Detail.createRoute(
+                            contentType = item.contentType,
+                            slug = slug,
+                            autoPlay = true,
+                            contentId = item.contentId,
+                            season = item.seasonNumber,
+                            episode = item.episodeNumber
+                        )
+                    )
                 },
                 onNavigateToSettings = {
                     navController.navigate(MobileScreen.Settings.route)
@@ -98,6 +114,19 @@ fun AppMobileNavHost(
                 onNavigateToDetail = { contentType, slug ->
                     navController.navigate(MobileScreen.Detail.createRoute(contentType, slug))
                 },
+                onHistoryItemClick = { item ->
+                    val slug = item.slug?.takeIf { it.isNotBlank() } ?: item.contentId
+                    navController.navigate(
+                        MobileScreen.Detail.createRoute(
+                            contentType = item.contentType,
+                            slug = slug,
+                            autoPlay = true,
+                            contentId = item.contentId,
+                            season = item.seasonNumber,
+                            episode = item.episodeNumber
+                        )
+                    )
+                },
                 onNavigateToSettings = {
                     navController.navigate(MobileScreen.Settings.route)
                 },
@@ -124,7 +153,23 @@ fun AppMobileNavHost(
             route = MobileScreen.Detail.route,
             arguments = listOf(
                 navArgument("contentType") { type = NavType.StringType },
-                navArgument("slug") { type = NavType.StringType }
+                navArgument("slug") { type = NavType.StringType },
+                navArgument("autoPlay") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+                navArgument("contentId") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+                navArgument("season") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+                navArgument("episode") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
             ),
             enterTransition = {
                 slideIntoContainer(
@@ -140,10 +185,49 @@ fun AppMobileNavHost(
             }
         ) { backStackEntry ->
             val contentType = backStackEntry.arguments?.getString("contentType") ?: "movie"
-            val slug = backStackEntry.arguments?.getString("slug") ?: ""
+            val rawSlug = backStackEntry.arguments?.getString("slug") ?: ""
+            val slug = try {
+                URLDecoder.decode(rawSlug, StandardCharsets.UTF_8.toString())
+            } catch (_: Exception) {
+                rawSlug
+            }
+            val autoPlay = backStackEntry.arguments?.getBoolean("autoPlay") ?: false
+            val rawContentId = backStackEntry.arguments?.getString("contentId").orEmpty()
+            val resumeContentId = try {
+                URLDecoder.decode(rawContentId, StandardCharsets.UTF_8.toString()).takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                rawContentId.takeIf { it.isNotBlank() }
+            }
+            val resumeSeason = backStackEntry.arguments?.getString("season")?.toIntOrNull()
+            val resumeEpisode = backStackEntry.arguments?.getString("episode")?.toIntOrNull()
+
             DetailScreen(
                 contentType = contentType,
                 slug = slug,
+                autoPlay = autoPlay,
+                resumeContentId = resumeContentId,
+                resumeSeasonNumber = resumeSeason,
+                resumeEpisodeNumber = resumeEpisode,
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MobileScreen.Account.route,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(350)
+                )
+            },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(350)
+                )
+            }
+        ) {
+            AccountScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -167,6 +251,9 @@ fun AppMobileNavHost(
                 onBackClick = { navController.popBackStack() },
                 onOpenSubtitlePositionEditor = {
                     navController.navigate(MobileScreen.SubtitlePositionEditor.route)
+                },
+                onNavigateToAccount = {
+                    navController.navigate(MobileScreen.Account.route)
                 }
             )
         }

@@ -1,6 +1,5 @@
 package com.idlix.mobile.ui.navigation
 
-import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
@@ -9,6 +8,8 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.idlix.mobile.R
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 sealed class MobileScreen(val route: String) {
     object Home : MobileScreen("home")
@@ -20,15 +21,30 @@ sealed class MobileScreen(val route: String) {
         fun createRoute(tab: String = "history"): String = "library?tab=$tab"
     }
     object Settings : MobileScreen("settings")
+    object Account : MobileScreen("account")
     object SubtitlePositionEditor : MobileScreen("settings/subtitle_position")
     object OfflinePlayer : MobileScreen("offline_player/{contentId}") {
-        fun createRoute(contentId: String): String = "offline_player/${android.net.Uri.encode(contentId)}"
+        fun createRoute(contentId: String): String =
+            "offline_player/${URLEncoder.encode(contentId, StandardCharsets.UTF_8.toString())}"
     }
 
-    object Detail : MobileScreen("detail/{contentType}/{slug}") {
-        fun createRoute(contentType: String, slug: String): String {
-            val encodedSlug = Uri.encode(slug)
-            return "detail/$contentType/$encodedSlug"
+    object Detail : MobileScreen(
+        "detail/{contentType}/{slug}?autoPlay={autoPlay}&contentId={contentId}&season={season}&episode={episode}"
+    ) {
+        fun createRoute(
+            contentType: String,
+            slug: String,
+            autoPlay: Boolean = false,
+            contentId: String? = null,
+            season: Int? = null,
+            episode: Int? = null
+        ): String {
+            val safeSlug = slug.takeIf { it.isNotBlank() } ?: contentId?.takeIf { it.isNotBlank() } ?: "unknown"
+            val encodedSlug = URLEncoder.encode(safeSlug, StandardCharsets.UTF_8.toString())
+            val encodedContentId = URLEncoder.encode(contentId ?: "", StandardCharsets.UTF_8.toString())
+            val seasonParam = season?.toString() ?: ""
+            val episodeParam = episode?.toString() ?: ""
+            return "detail/$contentType/$encodedSlug?autoPlay=$autoPlay&contentId=$encodedContentId&season=$seasonParam&episode=$episodeParam"
         }
     }
 }

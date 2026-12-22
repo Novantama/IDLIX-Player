@@ -22,6 +22,7 @@ import com.idlix.tv.channel.TvDeepLinkTarget
 import com.idlix.tv.ui.components.NavItem
 import com.idlix.tv.ui.components.TvNavDrawer
 import com.idlix.tv.ui.components.TvUpdateDialog
+import com.idlix.tv.ui.screens.account.AccountScreen
 import com.idlix.tv.ui.screens.detail.DetailScreen
 import com.idlix.tv.ui.screens.history.ContinueWatchingScreen
 import com.idlix.tv.ui.screens.home.HomeScreen
@@ -100,6 +101,10 @@ fun AppNavigation(
         )
     }
 
+    LaunchedEffect(Unit) {
+        com.idlix.data.repository.AuthRepository().bootstrapSession()
+    }
+
     val readyState = updateState as? AppUpdateState.ReadyToInstall
     val downloadingState = updateState as? AppUpdateState.Downloading
     if (showUpdatePrompt && (readyState != null || downloadingState != null)) {
@@ -125,6 +130,7 @@ fun AppNavigation(
         currentRoute.startsWith("continue_watching") -> NavItem.CONTINUE_WATCHING
         currentRoute.startsWith("movies") -> NavItem.MOVIES
         currentRoute.startsWith("series") -> NavItem.SERIES
+        currentRoute.startsWith("account") -> NavItem.ACCOUNT
         currentRoute.startsWith("settings") -> NavItem.SETTINGS
         else -> NavItem.HOME
     }
@@ -157,6 +163,11 @@ fun AppNavigation(
                     restoreState = true
                 }
                 NavItem.SERIES -> navController.navigate(Screen.Series.route) {
+                    popUpTo(Screen.Home.route)
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                NavItem.ACCOUNT -> navController.navigate(Screen.Account.route) {
                     popUpTo(Screen.Home.route)
                     launchSingleTop = true
                     restoreState = true
@@ -236,10 +247,17 @@ private fun androidx.navigation.NavGraphBuilder.setupNavRoutes(
         )
     }
 
+    composable(Screen.Account.route) {
+        AccountScreen()
+    }
+
     composable(Screen.Settings.route) {
         SettingsScreen(
             onOpenSubtitlePositionEditor = {
                 navController.navigate(Screen.SubtitlePositionEditor.route)
+            },
+            onOpenAccount = {
+                navController.navigate(Screen.Account.route)
             }
         )
     }
