@@ -2219,6 +2219,162 @@
         display: none;
       }
     }
+
+    /* =============================================
+       Mature TV & Mobile Features Styles
+       ============================================= */
+    .hero-dots {
+      position: absolute;
+      right: 36px;
+      bottom: 32px;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 99px;
+      border: none;
+      background: rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .hero-dot.active {
+      width: 26px;
+      background: var(--tv-red);
+    }
+
+    .filter-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 0 16px;
+      scrollbar-width: none;
+    }
+
+    .filter-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-chip {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: 99px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: var(--tv-card);
+      color: var(--tv-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .filter-chip.active {
+      background: var(--tv-red);
+      border-color: var(--tv-red);
+      color: var(--tv-white);
+    }
+
+    .filter-chip:hover,
+    .filter-chip:focus-visible {
+      border-color: var(--tv-white);
+      color: var(--tv-white);
+      outline: none;
+    }
+
+    .section-tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--tv-card);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      margin-bottom: 18px;
+    }
+
+    .section-tab {
+      border: none;
+      background: transparent;
+      color: var(--tv-muted);
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .section-tab.active {
+      background: var(--tv-red);
+      color: var(--tv-white);
+    }
+
+    .settings-input {
+      width: 100%;
+      height: 42px;
+      background: #141414;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      color: var(--tv-white);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .settings-input:focus {
+      border-color: var(--tv-white);
+    }
+
+    .settings-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .alert-banner {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 0.84rem;
+      font-weight: 600;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+
+    .alert-banner.warn {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .alert-banner.error {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .alert-banner.ok {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .subdl-mini-input {
+      width: 100%;
+      height: 36px;
+      background: #121212;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      color: var(--tv-white);
+      font-size: 0.82rem;
+    }
+
+    .tv-btn-watchlist.saved {
+      background: rgba(229, 9, 20, 0.25);
+      border-color: var(--tv-red);
+      color: var(--tv-white);
+    }
   </style>
 </head>
 <body>
@@ -2333,6 +2489,64 @@
           </div>
 
           <div class="settings-grid">
+            <!-- DNS-over-HTTPS (Anti Internet Positif) -->
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <h2>DNS-over-HTTPS (DoH) — Anti Internet Positif</h2>
+                <p>Bypass pemblokiran DNS ISP agar domain upstream IDLIX tidak dialihkan ke halaman blokir.</p>
+              </div>
+              <div id="dohBlockWarning" class="alert-banner error" style="display:none;"></div>
+              <div class="choice-row" id="dohProviderChoices"></div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <button type="button" class="tv-btn tv-btn-dark" id="testDohBtn">Uji DNS</button>
+                <button type="button" class="tv-btn tv-btn-red" id="saveDohBtn">Simpan & Terapkan</button>
+              </div>
+              <div id="dohStatusBanner" class="alert-banner ok" style="display:none;"></div>
+            </div>
+
+            <!-- Akun IDLIX -->
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <h2>Akun IDLIX</h2>
+                <p>Kelola sesi login akun IDLIX yang dipakai oleh server backend untuk membuka stream.</p>
+              </div>
+              <div id="authStatusBanner" class="alert-banner ok" style="display:none;"></div>
+              <div class="settings-form-grid">
+                <div class="setting-group">
+                  <label class="setting-label" for="authEmailInput">Email / Username</label>
+                  <input type="text" class="settings-input" id="authEmailInput" placeholder="nama@email.com" autocomplete="username">
+                </div>
+                <div class="setting-group">
+                  <label class="setting-label" for="authPassInput">Password</label>
+                  <input type="password" class="settings-input" id="authPassInput" placeholder="••••••••" autocomplete="current-password">
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <button type="button" class="tv-btn tv-btn-red" id="authLoginBtn">Masuk</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="authLogoutBtn">Keluar</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="authRefreshBtn">Refresh Status</button>
+              </div>
+            </div>
+
+            <!-- SubDL API Key -->
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <h2>SubDL API Key (Subtitle Pihak Ketiga)</h2>
+                <p>Digunakan untuk mencari & mengunduh subtitle otomatis dari SubDL.com langsung di dalam player.</p>
+              </div>
+              <div id="subdlKeyInfoText" class="page-subtitle">Memeriksa status API key...</div>
+              <div class="setting-group">
+                <label class="setting-label" for="subdlKeyInput">API Key Kustom</label>
+                <input type="password" class="settings-input" id="subdlKeyInput" placeholder="Kosongkan untuk memakai key bawaan">
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <button type="button" class="tv-btn tv-btn-dark" id="testSubdlBtn">Uji SubDL Key</button>
+                <button type="button" class="tv-btn tv-btn-red" id="saveSubdlBtn">Simpan Key</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="resetSubdlBtn">Reset Default</button>
+              </div>
+              <div id="subdlStatusBanner" class="alert-banner ok" style="display:none;"></div>
+            </div>
+
             <!-- Player & Subtitle Appearance -->
             <div class="settings-card">
               <div class="settings-card-head">
@@ -2386,11 +2600,11 @@
               </div>
             </div>
 
-            <!-- Backend Server Status -->
+            <!-- Backend Server Status & Update -->
             <div class="settings-card">
               <div class="settings-card-head">
-                <h2>Status Server Backend</h2>
-                <p>Informasi koneksi API lokal dan domain upstream IDLIX yang sedang aktif.</p>
+                <h2>Status Server Backend & Pembaruan</h2>
+                <p>Informasi koneksi API lokal, domain upstream IDLIX, serta pembaruan repository GitHub.</p>
               </div>
               <div class="status-kv-grid" id="backendStatusGrid">
                 <div class="status-kv">
@@ -2398,8 +2612,11 @@
                   <div class="status-kv-value">Memeriksa...</div>
                 </div>
               </div>
+              <div id="gitStatusBanner" class="alert-banner ok" style="display:none;"></div>
               <div style="display:flex;flex-wrap:wrap;gap:10px;">
                 <button type="button" class="tv-btn tv-btn-dark" id="refreshHealthBtn">Uji Ulang Koneksi</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="checkGitUpdateBtn">Cek Update GitHub</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="runGitUpdateBtn" style="display:none;">Tarik Update GitHub</button>
                 <a href="/" target="_blank" rel="noopener" class="tv-btn tv-btn-red" style="text-decoration:none;">Buka Dashboard Server</a>
               </div>
             </div>
@@ -2490,6 +2707,10 @@
                 <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.05" value="1" aria-label="Volume">
               </div>
 
+              <button type="button" class="ctrl-circle" id="pipBtn" style="width:38px;height:38px;display:none;" title="Picture-in-Picture" aria-label="Picture-in-Picture">
+                <svg viewBox="0 0 24 24"><path d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z"/></svg>
+              </button>
+
               <button type="button" class="ctrl-circle" id="fullscreenBtn" style="width:38px;height:38px;" title="Layar Penuh (F)" aria-label="Layar Penuh">
                 <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
               </button>
@@ -2534,8 +2755,26 @@
     const TMDB_BACKDROP = 'https://image.tmdb.org/t/p/original';
     const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400&q=80';
     const HISTORY_KEY = 'idlix_web_watch_history_v1';
+    const MY_LIST_KEY = 'idlix_web_my_list_v1';
     const APPEARANCE_KEY = 'idlix_web_player_appearance_v1';
     const QUICK_SEARCHES = ['Batman', 'Spider-Man', 'Action', 'Korea', 'Horror', 'Comedy', 'Anime', 'Romance'];
+    const GENRE_FILTERS = [
+      { slug: '', label: 'Semua' },
+      { slug: 'action', label: 'Aksi' },
+      { slug: 'comedy', label: 'Komedi' },
+      { slug: 'drama', label: 'Drama' },
+      { slug: 'horror', label: 'Horor' },
+      { slug: 'science-fiction', label: 'Fiksi Ilmiah' },
+      { slug: 'thriller', label: 'Thriller' },
+      { slug: 'romance', label: 'Romantis' },
+      { slug: 'animation', label: 'Animasi' }
+    ];
+    const DOH_OPTIONS = [
+      { id: 'google', label: 'Google DNS (Direkomendasikan)' },
+      { id: 'cloudflare', label: 'Cloudflare DNS (1.1.1.1)' },
+      { id: 'adguard', label: 'AdGuard DNS' },
+      { id: 'system', label: 'Bawaan Sistem (DoH Nonaktif)' }
+    ];
 
     const BG_PRESETS = ['#000000', '#121212', '#0B192C', '#0D2818', '#1D1128', '#1C130D'];
     const TEXT_PRESETS = ['#FFFFFF', '#FFEB3B', '#00E5FF', '#69F0AE', '#FFAB40', '#E0E0E0'];
@@ -2578,8 +2817,25 @@
       loadedViews: { home: false, movies: false, series: false },
       moviesPage: 1,
       moviesTotalPages: 1,
+      moviesGenre: '',
       seriesPage: 1,
       seriesTotalPages: 1,
+      seriesGenre: '',
+      collectionTab: 'history',
+      heroCarousels: { home: [], movies: [], series: [] },
+      heroIndices: { home: 0, movies: 0, series: 0 },
+      heroTimer: null,
+      dohProvider: 'google',
+      selectedDohProvider: 'google',
+      subdlResults: [],
+      subdlCandidates: [],
+      subdlLoading: false,
+      subdlError: null,
+      subdlManualOpen: false,
+      subdlManualTitle: '',
+      subdlManualYear: '',
+      subdlManualSeason: '',
+      subdlManualEpisode: '',
       searchDebounce: null,
       appearance: loadAppearance(),
       detailContext: null,
@@ -2714,6 +2970,46 @@
       saveWatchHistory(list);
     }
 
+    function loadMyList() {
+      try {
+        const raw = localStorage.getItem(MY_LIST_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function isInMyList(id) {
+      return loadMyList().some((it) => String(it.id) === String(id));
+    }
+
+    function toggleMyList(item) {
+      if (!item?.id) return false;
+      const list = loadMyList();
+      const idx = list.findIndex((it) => String(it.id) === String(item.id));
+      let added = false;
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        list.unshift({
+          id: item.id,
+          slug: item.slug || item.id,
+          title: item.title || 'Tanpa Judul',
+          contentType: normalizeContentType(item.contentType || item.type, item),
+          posterPath: item.posterPath || item.poster || '',
+          backdropPath: item.backdropPath || item.backdrop || '',
+          voteAverage: item.voteAverage || '',
+          quality: item.quality || ''
+        });
+        added = true;
+      }
+      try {
+        localStorage.setItem(MY_LIST_KEY, JSON.stringify(list.slice(0, 60)));
+      } catch (_) {}
+      return added;
+    }
+
     function loadAppearance() {
       try {
         const raw = localStorage.getItem(APPEARANCE_KEY);
@@ -2747,7 +3043,7 @@
     const PAUSE_SVG = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
     const INFO_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>';
 
-    function buildHeroHtml(item, heroId) {
+    function buildHeroHtml(item, heroId, viewKey) {
       if (!item) return '';
       const title = escapeHtml(item.title || item.name || 'Tanpa Judul');
       const overview = escapeHtml(item.overview || 'Tonton film & serial TV pilihan dengan kualitas terbaik langsung di browser.');
@@ -2759,6 +3055,12 @@
       const slug = escapeHtml(item.slug || item.id || '');
       const id = escapeHtml(item.id || '');
       const poster = escapeHtml(getPosterUrl(item.posterPath));
+      const saved = isInMyList(item.id);
+      const slides = (viewKey && state.heroCarousels[viewKey]) || [];
+      const activeIdx = (viewKey && state.heroIndices[viewKey]) || 0;
+      const dotsHtml = slides.length > 1
+        ? `<div class="hero-dots">${slides.map((_, i) => `<button type="button" class="hero-dot ${i === activeIdx ? 'active' : ''}" data-hero-view="${viewKey}" data-hero-idx="${i}" aria-label="Slide ${i + 1}"></button>`).join('')}</div>`
+        : '';
 
       return `
         <section class="hero-billboard" id="${heroId}">
@@ -2784,9 +3086,69 @@
                 data-title="${title}" data-poster="${poster}" data-backdrop="${backdrop}">
                 ${INFO_SVG} Info Lengkap
               </button>
+              <button type="button" class="tv-btn tv-btn-info-hero tv-btn-watchlist js-toggle-mylist ${saved ? 'saved' : ''}"
+                data-type="${type}" data-id="${id}" data-slug="${slug}"
+                data-title="${title}" data-poster="${poster}" data-backdrop="${backdrop}" data-quality="${quality}">
+                ${saved ? '✓ Di Daftar Saya' : '+ Daftar Saya'}
+              </button>
             </div>
           </div>
+          ${dotsHtml}
         </section>
+      `;
+    }
+
+    function setHeroSlide(viewKey, idx) {
+      const slides = state.heroCarousels[viewKey] || [];
+      if (slides.length === 0) return;
+      const safeIdx = ((idx % slides.length) + slides.length) % slides.length;
+      state.heroIndices[viewKey] = safeIdx;
+      const heroEl = document.getElementById(`${viewKey}Hero`);
+      if (heroEl) {
+        heroEl.outerHTML = buildHeroHtml(slides[safeIdx], `${viewKey}Hero`, viewKey);
+      }
+    }
+
+    function startHeroAutoRotate() {
+      clearInterval(state.heroTimer);
+      state.heroTimer = setInterval(() => {
+        if (playerDialog.open) return;
+        const view = state.currentView;
+        if (!['home', 'movies', 'series'].includes(view)) return;
+        const slides = state.heroCarousels[view] || [];
+        if (slides.length <= 1) return;
+        const heroEl = document.getElementById(`${view}Hero`);
+        if (heroEl && heroEl.matches(':hover')) return;
+        setHeroSlide(view, (state.heroIndices[view] || 0) + 1);
+      }, 8000);
+    }
+
+    function buildFilterChipsHtml(kind, activeGenre) {
+      return `
+        <div class="filter-chips" data-chip-kind="${kind}">
+          ${GENRE_FILTERS.map((g) => `<button type="button" class="filter-chip ${activeGenre === g.slug ? 'active' : ''}" data-genre="${g.slug}">${escapeHtml(g.label)}</button>`).join('')}
+        </div>
+      `;
+    }
+
+    function buildMyListSwimlaneHtml() {
+      const items = loadMyList();
+      if (items.length === 0) return '';
+      return `
+        <div class="swimlane-section" id="homeMyListLane">
+          <div class="swimlane-header">
+            <h2 class="swimlane-title">Daftar Saya</h2>
+          </div>
+          <div class="swimlane-wrap">
+            <button type="button" class="lane-arrow prev" aria-label="Geser kiri">
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <div class="swimlane-track">${items.map((it) => buildMovieCardHtml(it)).join('')}</div>
+            <button type="button" class="lane-arrow next" aria-label="Geser kanan">
+              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
       `;
     }
 
@@ -2964,12 +3326,16 @@
         const popular = extractItems(popularRes);
         const series = extractItems(seriesRes);
         const action = extractItems(actionRes);
-        const hero = trending[0] || popular[0] || series[0];
+        const heroSlides = trending.slice(0, 5);
+        state.heroCarousels.home = heroSlides.length ? heroSlides : (popular[0] ? [popular[0]] : []);
+        state.heroIndices.home = 0;
+        const hero = state.heroCarousels.home[0] || series[0];
 
         container.innerHTML = `
-          ${buildHeroHtml(hero, 'homeHero')}
+          ${buildHeroHtml(hero, 'homeHero', 'home')}
           <div class="swimlanes-stack">
             ${buildContinueSwimlaneHtml()}
+            ${buildMyListSwimlaneHtml()}
             ${buildSwimlaneHtml('Sedang Tren Sekarang', trending, 'movie')}
             ${buildSwimlaneHtml('10 Film Teratas Hari Ini', popular, 'movie')}
             ${buildSwimlaneHtml('Serial TV Terpopuler', series, 'series')}
@@ -2977,6 +3343,7 @@
           </div>
         `;
         state.loadedViews.home = true;
+        startHeroAutoRotate();
       } catch (err) {
         container.innerHTML = `<div class="tv-loader"><div style="color:#f87171;">Gagal memuat beranda: ${escapeHtml(err.message)}</div><button type="button" class="tv-btn tv-btn-red" onclick="loadHomeView()">Coba Lagi</button></div>`;
       }
@@ -2992,6 +3359,16 @@
         else existing.remove();
       } else if (html) {
         stack.insertAdjacentHTML('afterbegin', html);
+      }
+      const existingList = document.getElementById('homeMyListLane');
+      const listHtml = buildMyListSwimlaneHtml();
+      if (existingList) {
+        if (listHtml) existingList.outerHTML = listHtml;
+        else existingList.remove();
+      } else if (listHtml) {
+        const afterEl = document.getElementById('homeContinueLane');
+        if (afterEl) afterEl.insertAdjacentHTML('afterend', listHtml);
+        else stack.insertAdjacentHTML('afterbegin', listHtml);
       }
     }
 
@@ -3016,9 +3393,12 @@
         const sciFi = extractItems(sciFiRes);
         state.moviesTotalPages = popRes.pagination?.totalPages || 1;
         state.moviesPage = 1;
+        state.moviesGenre = '';
+        state.heroCarousels.movies = popular.slice(0, 5);
+        state.heroIndices.movies = 0;
 
         container.innerHTML = `
-          ${buildHeroHtml(popular[0] || latest[0], 'moviesHero')}
+          ${buildHeroHtml(popular[0] || latest[0], 'moviesHero', 'movies')}
           <div class="swimlanes-stack">
             ${buildSwimlaneHtml('Film Populer di Indonesia', popular, 'movie')}
             ${buildSwimlaneHtml('Film Baru Rilis', latest, 'movie')}
@@ -3029,6 +3409,7 @@
           </div>
           <div class="catalog-section">
             <h2 class="swimlane-title">Jelajahi Semua Film</h2>
+            ${buildFilterChipsHtml('movies', state.moviesGenre)}
             <div class="poster-grid" id="moviesAllGrid">${popular.map((it) => buildMovieCardHtml(it, 'movie')).join('')}</div>
             <div class="pagination-bar">
               <button type="button" class="tv-btn tv-btn-dark" id="moviesPrevBtn" disabled>← Sebelumnya</button>
@@ -3040,6 +3421,7 @@
         document.getElementById('moviesPrevBtn').addEventListener('click', () => changeCatalogPage('movies', -1));
         document.getElementById('moviesNextBtn').addEventListener('click', () => changeCatalogPage('movies', 1));
         state.loadedViews.movies = true;
+        startHeroAutoRotate();
       } catch (err) {
         container.innerHTML = `<div class="tv-loader"><div style="color:#f87171;">Gagal memuat film: ${escapeHtml(err.message)}</div><button type="button" class="tv-btn tv-btn-red" onclick="loadMoviesView()">Coba Lagi</button></div>`;
       }
@@ -3064,9 +3446,12 @@
         const comedy = extractItems(comedyRes);
         state.seriesTotalPages = popRes.pagination?.totalPages || 1;
         state.seriesPage = 1;
+        state.seriesGenre = '';
+        state.heroCarousels.series = popular.slice(0, 5);
+        state.heroIndices.series = 0;
 
         container.innerHTML = `
-          ${buildHeroHtml(popular[0] || latest[0], 'seriesHero')}
+          ${buildHeroHtml(popular[0] || latest[0], 'seriesHero', 'series')}
           <div class="swimlanes-stack">
             ${buildSwimlaneHtml('Serial TV Terpopuler', popular, 'series')}
             ${buildSwimlaneHtml('Serial Sedang Tayang', latest.length ? latest : popular, 'series')}
@@ -3076,6 +3461,7 @@
           </div>
           <div class="catalog-section">
             <h2 class="swimlane-title">Jelajahi Semua Serial TV</h2>
+            ${buildFilterChipsHtml('series', state.seriesGenre)}
             <div class="poster-grid" id="seriesAllGrid">${popular.map((it) => buildMovieCardHtml(it, 'series')).join('')}</div>
             <div class="pagination-bar">
               <button type="button" class="tv-btn tv-btn-dark" id="seriesPrevBtn" disabled>← Sebelumnya</button>
@@ -3087,16 +3473,18 @@
         document.getElementById('seriesPrevBtn').addEventListener('click', () => changeCatalogPage('series', -1));
         document.getElementById('seriesNextBtn').addEventListener('click', () => changeCatalogPage('series', 1));
         state.loadedViews.series = true;
+        startHeroAutoRotate();
       } catch (err) {
         container.innerHTML = `<div class="tv-loader"><div style="color:#f87171;">Gagal memuat serial TV: ${escapeHtml(err.message)}</div><button type="button" class="tv-btn tv-btn-red" onclick="loadSeriesView()">Coba Lagi</button></div>`;
       }
     }
 
-    async function changeCatalogPage(kind, delta) {
+    async function changeCatalogPage(kind, delta, explicitPage = null) {
       const isMovies = kind === 'movies';
-      const nextPage = (isMovies ? state.moviesPage : state.seriesPage) + delta;
+      const nextPage = explicitPage !== null ? explicitPage : (isMovies ? state.moviesPage : state.seriesPage) + delta;
       const total = isMovies ? state.moviesTotalPages : state.seriesTotalPages;
-      if (nextPage < 1 || nextPage > total) return;
+      const genre = isMovies ? state.moviesGenre : state.seriesGenre;
+      if (explicitPage === null && (nextPage < 1 || nextPage > total)) return;
 
       const grid = document.getElementById(isMovies ? 'moviesAllGrid' : 'seriesAllGrid');
       const info = document.getElementById(isMovies ? 'moviesPageInfo' : 'seriesPageInfo');
@@ -3105,9 +3493,11 @@
 
       grid.innerHTML = '<div class="tv-loader" style="grid-column:1/-1;"><div class="tv-spinner"></div></div>';
       try {
-        const res = await fetchJson(`/api/${kind}?page=${nextPage}&limit=24`);
+        const params = new URLSearchParams({ page: String(nextPage), limit: '24' });
+        if (genre) params.set('genre', genre);
+        const res = await fetchJson(`/api/${kind}?${params.toString()}`);
         const items = extractItems(res);
-        const newTotal = res.pagination?.totalPages || total;
+        const newTotal = res.pagination?.totalPages || 1;
         if (isMovies) {
           state.moviesPage = nextPage;
           state.moviesTotalPages = newTotal;
@@ -3115,11 +3505,15 @@
           state.seriesPage = nextPage;
           state.seriesTotalPages = newTotal;
         }
-        grid.innerHTML = items.map((it) => buildMovieCardHtml(it, isMovies ? 'movie' : 'series')).join('');
+        grid.innerHTML = items.length
+          ? items.map((it) => buildMovieCardHtml(it, isMovies ? 'movie' : 'series')).join('')
+          : '<div style="grid-column:1/-1;color:var(--tv-muted);padding:36px;text-align:center;">Tidak ada tayangan pada genre ini.</div>';
         info.textContent = `Halaman ${nextPage} dari ${newTotal}`;
         prevBtn.disabled = nextPage <= 1;
         nextBtn.disabled = nextPage >= newTotal;
-        grid.closest('.catalog-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (explicitPage === null) {
+          grid.closest('.catalog-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       } catch (err) {
         grid.innerHTML = `<div style="grid-column:1/-1;color:#f87171;padding:30px;text-align:center;">Gagal memuat halaman: ${escapeHtml(err.message)}</div>`;
       }
@@ -3203,15 +3597,32 @@
     // =============================================
     function renderContinueView() {
       const container = document.getElementById('continueContent');
-      const items = getUnfinishedHistory();
-      if (items.length === 0) {
-        container.innerHTML = `
-          <div class="page-header-row">
-            <div>
-              <h1 class="page-title">Lanjutkan Menonton</h1>
-              <p class="page-subtitle">Daftar tayangan yang belum Anda selesaikan</p>
+      const isMyList = state.collectionTab === 'mylist';
+      const historyItems = getUnfinishedHistory();
+      const myListItems = loadMyList();
+      const tabsHtml = `
+        <div class="section-tabs">
+          <button type="button" class="section-tab ${!isMyList ? 'active' : ''}" data-col-tab="history">Riwayat Menonton (${historyItems.length})</button>
+          <button type="button" class="section-tab ${isMyList ? 'active' : ''}" data-col-tab="mylist">Daftar Saya (${myListItems.length})</button>
+        </div>
+      `;
+
+      let bodyHtml = '';
+      if (isMyList) {
+        if (myListItems.length === 0) {
+          bodyHtml = `
+            <div class="empty-state">
+              <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+              <h3>Daftar Saya Masih Kosong</h3>
+              <p>Tekan tombol "+ Daftar Saya" pada film atau serial favorit untuk menyimpannya di sini.</p>
+              <button type="button" class="tv-btn tv-btn-red" id="exploreHomeBtn">Jelajahi Beranda</button>
             </div>
-          </div>
+          `;
+        } else {
+          bodyHtml = `<div class="poster-grid">${myListItems.map((it) => buildMovieCardHtml(it)).join('')}</div>`;
+        }
+      } else if (historyItems.length === 0) {
+        bodyHtml = `
           <div class="empty-state">
             <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
             <h3>Belum Ada Riwayat Menonton</h3>
@@ -3219,23 +3630,29 @@
             <button type="button" class="tv-btn tv-btn-red" id="exploreHomeBtn">Jelajahi Beranda</button>
           </div>
         `;
-        document.getElementById('exploreHomeBtn')?.addEventListener('click', () => navigateTo('home'));
-        return;
+      } else {
+        bodyHtml = `<div class="cw-grid">${historyItems.map((it) => buildContinueCardHtml(it, true)).join('')}</div>`;
       }
 
       container.innerHTML = `
         <div class="page-header-row">
           <div>
-            <h1 class="page-title">Lanjutkan Menonton</h1>
-            <p class="page-subtitle">Daftar tayangan yang belum Anda selesaikan (${items.length})</p>
+            <h1 class="page-title">${isMyList ? 'Daftar Saya' : 'Lanjutkan Menonton'}</h1>
+            <p class="page-subtitle">${isMyList ? 'Koleksi film & serial TV yang Anda simpan' : 'Daftar tayangan yang belum Anda selesaikan'}</p>
           </div>
-          <button type="button" class="tv-btn tv-btn-dark" id="clearAllHistoryBtn">Hapus Semua</button>
+          ${!isMyList && historyItems.length > 0 ? '<button type="button" class="tv-btn tv-btn-dark" id="clearAllHistoryBtn">Hapus Semua</button>' : ''}
         </div>
-        <div class="cw-grid">
-          ${items.map((it) => buildContinueCardHtml(it, true)).join('')}
-        </div>
+        ${tabsHtml}
+        ${bodyHtml}
       `;
 
+      container.querySelectorAll('[data-col-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.collectionTab = btn.dataset.colTab;
+          renderContinueView();
+        });
+      });
+      document.getElementById('exploreHomeBtn')?.addEventListener('click', () => navigateTo('home'));
       document.getElementById('clearAllHistoryBtn')?.addEventListener('click', () => {
         saveWatchHistory([]);
         renderContinueView();
@@ -3310,6 +3727,11 @@
             <div class="hero-actions">
               <button type="button" class="tv-btn tv-btn-red" id="detailPlayBtn">
                 ${PLAY_SVG} ${escapeHtml(ctaLabel)}
+              </button>
+              <button type="button" class="tv-btn tv-btn-dark tv-btn-watchlist js-toggle-mylist ${isInMyList(state.detailContext.id) ? 'saved' : ''}"
+                data-type="${escapeHtml(type)}" data-id="${escapeHtml(state.detailContext.id)}" data-slug="${escapeHtml(state.detailContext.slug)}"
+                data-title="${escapeHtml(title)}" data-poster="${escapeHtml(poster)}" data-backdrop="${escapeHtml(backdrop)}">
+                ${isInMyList(state.detailContext.id) ? '✓ Di Daftar Saya' : '+ Daftar Saya'}
               </button>
             </div>
           </div>
@@ -3579,28 +4001,115 @@
       }
     }
 
+    function setBanner(elId, msg, tone = 'ok') {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!msg) {
+        el.style.display = 'none';
+        return;
+      }
+      el.className = `alert-banner ${tone}`;
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function renderDohChoices() {
+      const wrap = document.getElementById('dohProviderChoices');
+      if (!wrap) return;
+      wrap.innerHTML = DOH_OPTIONS.map((opt) =>
+        `<button type="button" class="choice-btn ${state.selectedDohProvider === opt.id ? 'active' : ''}" data-doh-id="${opt.id}">${escapeHtml(opt.label)}</button>`
+      ).join('');
+      wrap.querySelectorAll('[data-doh-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedDohProvider = btn.dataset.dohId;
+          renderDohChoices();
+        });
+      });
+    }
+
+    async function loadDohSettings() {
+      try {
+        const res = await fetchJson('/api/settings/doh');
+        state.dohProvider = res.provider || 'google';
+        state.selectedDohProvider = state.dohProvider;
+        renderDohChoices();
+        if (res.session?.blockedRedirectDetected) {
+          setBanner('dohBlockWarning', res.session.lastWarning || 'Pengalihan Internet Positif terdeteksi!', 'error');
+        } else {
+          setBanner('dohBlockWarning', '');
+        }
+      } catch (_) {
+        renderDohChoices();
+      }
+    }
+
+    async function loadAuthSettings() {
+      try {
+        const res = await fetchJson('/api/auth/status');
+        if (res.isLoggedIn && res.user) {
+          const uname = res.user.username || res.user.email || res.identifier || 'Aktif';
+          const plan = res.user.plan || 'Standard';
+          setBanner('authStatusBanner', `Login aktif sebagai ${uname} (Paket: ${plan})`, 'ok');
+          const emailEl = document.getElementById('authEmailInput');
+          if (emailEl && !emailEl.value && (res.user.email || res.identifier)) {
+            emailEl.value = res.user.email || res.identifier;
+          }
+        } else {
+          setBanner('authStatusBanner', 'Belum login akun IDLIX. Masukkan email & password untuk masuk.', 'warn');
+        }
+      } catch (err) {
+        setBanner('authStatusBanner', `Gagal memeriksa status akun: ${err.message}`, 'error');
+      }
+    }
+
+    async function loadSubdlSettings() {
+      const info = document.getElementById('subdlKeyInfoText');
+      if (!info) return;
+      try {
+        const res = await fetchJson('/api/settings/subdl');
+        info.textContent = res.hasCustomKey
+          ? `Status: Menggunakan API Key Kustom (${res.maskedKey})`
+          : `Status: Menggunakan API Key Bawaan (${res.maskedKey})`;
+      } catch (_) {
+        info.textContent = 'Gagal membaca status SubDL API Key.';
+      }
+    }
+
     async function checkBackendHealth() {
       const grid = document.getElementById('backendStatusGrid');
       if (!grid) return;
+      loadDohSettings();
+      loadAuthSettings();
+      loadSubdlSettings();
       try {
         const res = await fetch('/health');
         const json = await res.json();
-        const origin = json?.session?.targetUrl || '—';
-        const isReady = json?.status === 'ok';
+        const sess = json?.session || {};
+        const origin = sess.targetUrl || '—';
+        const isBlocked = Boolean(sess.blockedRedirectDetected);
+        const isReady = json?.status === 'ok' && !isBlocked;
+        const dohLabel = DOH_OPTIONS.find((o) => o.id === sess.dohProvider)?.label || sess.dohProvider || 'google';
         grid.innerHTML = `
           <div class="status-kv">
             <div class="status-kv-label">Status Server</div>
-            <div class="status-kv-value" style="color:${isReady ? '#4ade80' : '#f87171'};">${isReady ? 'Terhubung (OK)' : 'Bermasalah'}</div>
+            <div class="status-kv-value" style="color:${isBlocked ? '#f87171' : (isReady ? '#4ade80' : '#fcd34d')};">${isBlocked ? 'Terblokir ISP!' : (isReady ? 'Terhubung (OK)' : 'Menghubungkan...')}</div>
           </div>
           <div class="status-kv">
             <div class="status-kv-label">Domain Upstream Aktif</div>
-            <div class="status-kv-value">${escapeHtml(origin)}</div>
+            <div class="status-kv-value" style="color:${isBlocked ? '#f87171' : '#ffffff'};">${escapeHtml(origin)}</div>
+          </div>
+          <div class="status-kv">
+            <div class="status-kv-label">DNS-over-HTTPS</div>
+            <div class="status-kv-value">${escapeHtml(dohLabel)}</div>
           </div>
           <div class="status-kv">
             <div class="status-kv-label">Alamat Web Player</div>
             <div class="status-kv-value">${escapeHtml(window.location.origin)}/player</div>
           </div>
         `;
+        if (isBlocked) {
+          setBanner('dohBlockWarning', sess.lastWarning || 'Pengalihan Internet Positif terdeteksi. Ganti provider DoH lalu klik Simpan & Terapkan.', 'error');
+        }
       } catch (err) {
         grid.innerHTML = `
           <div class="status-kv">
@@ -4063,7 +4572,63 @@
               `;
             }
           } else {
-            bodyHtml += `<div style="color:var(--tv-muted);font-size:0.84rem;padding:10px 4px;">Tidak ada trek subtitle tersedia untuk video ini.</div>`;
+            bodyHtml += `<div style="color:var(--tv-muted);font-size:0.84rem;padding:10px 4px;">Tidak ada trek subtitle bawaan untuk video ini.</div>`;
+          }
+
+          bodyHtml += `<div class="drawer-section-label" style="margin-top:12px;">Pilihan Subtitle dari SubDL.com</div>`;
+          if (state.subdlManualOpen) {
+            const isSeries = Boolean(state.seriesContext || state.currentMeta?.contentType === 'episode');
+            bodyHtml += `
+              <div style="display:flex;flex-direction:column;gap:8px;background:#141414;padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);">
+                <input type="text" class="subdl-mini-input" id="subdlTitleInput" placeholder="Judul film / serial" value="${escapeHtml(state.subdlManualTitle || state.seriesContext?.seriesTitle || state.currentMeta?.title || '')}">
+                <div style="display:grid;grid-template-columns:${isSeries ? '1fr 1fr 1fr' : '1fr'};gap:6px;">
+                  <input type="text" class="subdl-mini-input" id="subdlYearInput" placeholder="Tahun" value="${escapeHtml(state.subdlManualYear)}">
+                  ${isSeries ? `
+                    <input type="text" class="subdl-mini-input" id="subdlSeasonInput" placeholder="Season" value="${escapeHtml(state.subdlManualSeason || state.currentMeta?.seasonNumber || '')}">
+                    <input type="text" class="subdl-mini-input" id="subdlEpisodeInput" placeholder="Eps" value="${escapeHtml(state.subdlManualEpisode || state.currentMeta?.episodeNumber || '')}">
+                  ` : ''}
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="tv-btn tv-btn-red" id="subdlManualSubmitBtn" style="flex:1;height:36px;font-size:0.8rem;">Cari SubDL</button>
+                  <button type="button" class="tv-btn tv-btn-dark" id="subdlManualCancelBtn" style="height:36px;font-size:0.8rem;">Batal</button>
+                </div>
+              </div>
+            `;
+          } else {
+            bodyHtml += `
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="tv-btn tv-btn-red" id="subdlAutoSearchBtn" style="flex:1;height:38px;font-size:0.8rem;">Cari di SubDL</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="subdlOpenManualBtn" style="height:38px;font-size:0.8rem;">Cari Manual</button>
+              </div>
+            `;
+          }
+
+          if (state.subdlLoading) {
+            bodyHtml += `<div style="color:var(--tv-muted);font-size:0.84rem;padding:8px 0;text-align:center;">Mencari subtitle di SubDL…</div>`;
+          } else if (state.subdlError) {
+            bodyHtml += `<div class="alert-banner error" style="font-size:0.78rem;">${escapeHtml(state.subdlError)}</div>`;
+          } else if (state.subdlCandidates.length > 0 && state.subdlResults.length === 0) {
+            bodyHtml += `<div class="drawer-section-label">Pilih Judul yang Cocok:</div>`;
+            state.subdlCandidates.slice(0, 6).forEach((cand) => {
+              bodyHtml += `
+                <button type="button" class="drawer-option" data-subdl-sdid="${escapeHtml(cand.sd_id || '')}" data-subdl-cand-type="${escapeHtml(cand.type || 'movie')}">
+                  <span>${escapeHtml(cand.name || 'Tanpa Judul')} ${cand.year ? `(${escapeHtml(cand.year)})` : ''}</span>
+                  <span style="font-size:0.7rem;color:var(--tv-muted);">Pilih</span>
+                </button>
+              `;
+            });
+          } else if (state.subdlResults.length > 0) {
+            state.subdlResults.slice(0, 15).forEach((sub, idx) => {
+              const langTag = (sub.language || sub.lang || 'ID').toUpperCase();
+              const label = sub.release_name || sub.name || `Subtitle ${idx + 1}`;
+              const author = sub.author ? ` • ${sub.author}` : '';
+              bodyHtml += `
+                <button type="button" class="drawer-option" data-subdl-idx="${idx}" style="min-height:44px;">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.8rem;">[${escapeHtml(langTag)}] ${escapeHtml(label)}${escapeHtml(author)}</span>
+                  <span style="font-size:0.7rem;color:#4ade80;flex-shrink:0;">Pakai</span>
+                </button>
+              `;
+            });
           }
         } else {
           bodyHtml = `
@@ -4116,6 +4681,88 @@
         drawerContent.querySelectorAll('[data-sub-idx]').forEach((btn) => {
           btn.addEventListener('click', () => {
             selectSubtitleTrack(Number(btn.dataset.subIdx));
+            closePlayerDrawer();
+          });
+        });
+
+        const executeSubdlSearch = async (opts = {}) => {
+          state.subdlLoading = true;
+          state.subdlError = null;
+          state.subdlResults = [];
+          renderPlayerDrawer();
+          try {
+            const params = new URLSearchParams({ languages: 'ID,EN' });
+            const isSeries = Boolean(state.seriesContext || state.currentMeta?.contentType === 'episode');
+            params.set('type', opts.type || (isSeries ? 'tv' : 'movie'));
+            if (opts.sdId) {
+              params.set('sdId', String(opts.sdId));
+            } else {
+              const titleToUse = opts.title || state.seriesContext?.seriesTitle || state.currentMeta?.title || '';
+              params.set('filmName', titleToUse);
+            }
+            if (opts.year) params.set('year', String(opts.year));
+            if (opts.season || state.currentMeta?.seasonNumber) {
+              params.set('season', String(opts.season || state.currentMeta?.seasonNumber));
+            }
+            if (opts.episode || state.currentMeta?.episodeNumber) {
+              params.set('episode', String(opts.episode || state.currentMeta?.episodeNumber));
+            }
+            const json = await fetchJson(`/api/subdl/search?${params.toString()}`);
+            state.subdlResults = Array.isArray(json.subtitles) ? json.subtitles : [];
+            state.subdlCandidates = Array.isArray(json.results) ? json.results : [];
+            if (state.subdlResults.length === 0 && state.subdlCandidates.length === 0) {
+              state.subdlError = json.error || 'Tidak ditemukan subtitle di SubDL.';
+            }
+          } catch (err) {
+            state.subdlError = `Gagal mencari SubDL: ${err.message}`;
+          } finally {
+            state.subdlLoading = false;
+            renderPlayerDrawer();
+          }
+        };
+
+        drawerContent.querySelector('#subdlAutoSearchBtn')?.addEventListener('click', () => executeSubdlSearch());
+        drawerContent.querySelector('#subdlOpenManualBtn')?.addEventListener('click', () => {
+          state.subdlManualOpen = true;
+          renderPlayerDrawer();
+        });
+        drawerContent.querySelector('#subdlManualCancelBtn')?.addEventListener('click', () => {
+          state.subdlManualOpen = false;
+          renderPlayerDrawer();
+        });
+        drawerContent.querySelector('#subdlManualSubmitBtn')?.addEventListener('click', () => {
+          state.subdlManualTitle = drawerContent.querySelector('#subdlTitleInput')?.value.trim() || '';
+          state.subdlManualYear = drawerContent.querySelector('#subdlYearInput')?.value.trim() || '';
+          state.subdlManualSeason = drawerContent.querySelector('#subdlSeasonInput')?.value.trim() || '';
+          state.subdlManualEpisode = drawerContent.querySelector('#subdlEpisodeInput')?.value.trim() || '';
+          state.subdlManualOpen = false;
+          executeSubdlSearch({
+            title: state.subdlManualTitle,
+            year: state.subdlManualYear,
+            season: state.subdlManualSeason,
+            episode: state.subdlManualEpisode
+          });
+        });
+        drawerContent.querySelectorAll('[data-subdl-sdid]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!btn.dataset.subdlSdid) return;
+            executeSubdlSearch({ sdId: btn.dataset.subdlSdid, type: btn.dataset.subdlCandType });
+          });
+        });
+        drawerContent.querySelectorAll('[data-subdl-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sub = state.subdlResults[Number(btn.dataset.subdlIdx)];
+            if (!sub?.url) return;
+            const langCode = (sub.language || 'id').toLowerCase() === 'id' ? 'id' : 'en';
+            const track = document.createElement('track');
+            track.kind = 'subtitles';
+            track.label = `${langCode === 'id' ? 'Indonesian' : 'English'} [SubDL]${sub.author ? ` (${sub.author})` : ''}`;
+            track.srclang = langCode;
+            track.src = `/api/subdl/download?url=${encodeURIComponent(sub.url)}&lang=${langCode}`;
+            videoEl.appendChild(track);
+            const newIdx = videoEl.textTracks.length - 1;
+            selectSubtitleTrack(newIdx);
+            showToast('Subtitle SubDL diterapkan!');
             closePlayerDrawer();
           });
         });
@@ -4345,8 +4992,210 @@
           renderContinueView();
           refreshHomeContinueLane();
           showToast('Riwayat dihapus.');
+          return;
+        }
+
+        const heroDot = e.target.closest('.hero-dot');
+        if (heroDot) {
+          setHeroSlide(heroDot.dataset.heroView, Number(heroDot.dataset.heroIdx));
+          return;
+        }
+
+        const chipBtn = e.target.closest('.filter-chip');
+        if (chipBtn) {
+          const wrap = chipBtn.closest('.filter-chips');
+          const kind = wrap?.dataset.chipKind;
+          if (kind === 'movies' || kind === 'series') {
+            wrap.querySelectorAll('.filter-chip').forEach((c) => c.classList.remove('active'));
+            chipBtn.classList.add('active');
+            if (kind === 'movies') state.moviesGenre = chipBtn.dataset.genre || '';
+            else state.seriesGenre = chipBtn.dataset.genre || '';
+            changeCatalogPage(kind, 0, 1);
+          }
+          return;
+        }
+
+        const myListBtn = e.target.closest('.js-toggle-mylist');
+        if (myListBtn) {
+          const added = toggleMyList({
+            id: myListBtn.dataset.id,
+            slug: myListBtn.dataset.slug,
+            title: myListBtn.dataset.title,
+            type: myListBtn.dataset.type,
+            posterPath: myListBtn.dataset.poster,
+            backdropPath: myListBtn.dataset.backdrop,
+            quality: myListBtn.dataset.quality
+          });
+          myListBtn.classList.toggle('saved', added);
+          myListBtn.textContent = added ? '✓ Di Daftar Saya' : '+ Daftar Saya';
+          refreshHomeContinueLane();
+          showToast(added ? 'Ditambahkan ke Daftar Saya' : 'Dihapus dari Daftar Saya');
         }
       });
+
+      // DoH Settings Buttons
+      document.getElementById('testDohBtn')?.addEventListener('click', async () => {
+        setBanner('dohStatusBanner', 'Menguji DNS-over-HTTPS...', 'warn');
+        try {
+          const res = await fetch('/api/settings/doh/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: state.selectedDohProvider })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            setBanner('dohStatusBanner', `DNS OK (${data.durationMs}ms) — ${data.hostname} → ${data.ips.join(', ')}`, 'ok');
+          } else {
+            setBanner('dohStatusBanner', `Uji DNS gagal: ${data.error || 'tidak ada IPv4 valid'}`, 'error');
+          }
+        } catch (err) {
+          setBanner('dohStatusBanner', `Gagal uji DNS: ${err.message}`, 'error');
+        }
+      });
+
+      document.getElementById('saveDohBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('saveDohBtn');
+        btn.disabled = true;
+        btn.textContent = 'Menerapkan...';
+        setBanner('dohStatusBanner', 'Menyimpan DoH & memuat ulang browser scraper...', 'warn');
+        try {
+          const res = await fetch('/api/settings/doh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: state.selectedDohProvider })
+          });
+          const data = await res.json();
+          setBanner('dohStatusBanner', data.message || 'DNS disimpan.', data.success ? 'ok' : 'warn');
+          await checkBackendHealth();
+        } catch (err) {
+          setBanner('dohStatusBanner', `Gagal menyimpan DoH: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Simpan & Terapkan';
+        }
+      });
+
+      // Auth Settings Buttons
+      document.getElementById('authLoginBtn')?.addEventListener('click', async () => {
+        const identifier = document.getElementById('authEmailInput').value.trim();
+        const password = document.getElementById('authPassInput').value.trim();
+        if (!identifier || !password) return setBanner('authStatusBanner', 'Email dan Password wajib diisi.', 'warn');
+        setBanner('authStatusBanner', 'Sedang masuk ke akun IDLIX...', 'warn');
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, password })
+          });
+          const data = await res.json();
+          if (data.success) {
+            document.getElementById('authPassInput').value = '';
+            loadAuthSettings();
+          } else {
+            setBanner('authStatusBanner', data.message || 'Login gagal.', 'error');
+          }
+        } catch (err) {
+          setBanner('authStatusBanner', `Gagal login: ${err.message}`, 'error');
+        }
+      });
+      document.getElementById('authLogoutBtn')?.addEventListener('click', async () => {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST' });
+          loadAuthSettings();
+          showToast('Sesi akun IDLIX keluar.');
+        } catch (_) {}
+      });
+      document.getElementById('authRefreshBtn')?.addEventListener('click', loadAuthSettings);
+
+      // SubDL Settings Buttons
+      document.getElementById('testSubdlBtn')?.addEventListener('click', async () => {
+        const apiKey = document.getElementById('subdlKeyInput').value.trim();
+        setBanner('subdlStatusBanner', 'Menguji SubDL API Key...', 'warn');
+        try {
+          const res = await fetch('/api/settings/subdl/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(apiKey ? { apiKey } : {})
+          });
+          const data = await res.json();
+          setBanner('subdlStatusBanner', data.message || 'Selesai', data.ok ? 'ok' : 'error');
+        } catch (err) {
+          setBanner('subdlStatusBanner', `Gagal uji SubDL: ${err.message}`, 'error');
+        }
+      });
+      document.getElementById('saveSubdlBtn')?.addEventListener('click', async () => {
+        const apiKey = document.getElementById('subdlKeyInput').value.trim();
+        try {
+          await fetch('/api/settings/subdl', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKey })
+          });
+          document.getElementById('subdlKeyInput').value = '';
+          loadSubdlSettings();
+          setBanner('subdlStatusBanner', 'SubDL API Key berhasil disimpan!', 'ok');
+        } catch (err) {
+          setBanner('subdlStatusBanner', `Gagal menyimpan key: ${err.message}`, 'error');
+        }
+      });
+      document.getElementById('resetSubdlBtn')?.addEventListener('click', async () => {
+        try {
+          await fetch('/api/settings/subdl', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reset: true })
+          });
+          document.getElementById('subdlKeyInput').value = '';
+          loadSubdlSettings();
+          setBanner('subdlStatusBanner', 'SubDL API Key dikembalikan ke default.', 'ok');
+        } catch (_) {}
+      });
+
+      // GitHub Update Check
+      document.getElementById('checkGitUpdateBtn')?.addEventListener('click', async () => {
+        setBanner('gitStatusBanner', 'Memeriksa update di GitHub...', 'warn');
+        try {
+          const data = await fetchJson('/api/system/git-status');
+          const runBtn = document.getElementById('runGitUpdateBtn');
+          if (!data.supported) {
+            setBanner('gitStatusBanner', data.message || 'Git tidak didukung di instalasi ini.', 'warn');
+            if (runBtn) runBtn.style.display = 'none';
+            return;
+          }
+          if (data.hasUpdate) {
+            setBanner('gitStatusBanner', `Update tersedia (${data.behindCount} commit baru): ${data.remoteMessage}`, 'warn');
+            if (runBtn) runBtn.style.display = 'inline-flex';
+          } else {
+            setBanner('gitStatusBanner', `Sudah versi terbaru (${data.branch} @ ${data.localCommit}).`, 'ok');
+            if (runBtn) runBtn.style.display = 'none';
+          }
+        } catch (err) {
+          setBanner('gitStatusBanner', `Gagal cek update: ${err.message}`, 'error');
+        }
+      });
+      document.getElementById('runGitUpdateBtn')?.addEventListener('click', async () => {
+        setBanner('gitStatusBanner', 'Menarik update dari GitHub...', 'warn');
+        try {
+          const res = await fetch('/api/system/git-update', { method: 'POST' });
+          const data = await res.json();
+          setBanner('gitStatusBanner', data.message || 'Selesai', data.success ? (data.restartRequired ? 'warn' : 'ok') : 'error');
+        } catch (err) {
+          setBanner('gitStatusBanner', `Gagal menarik update: ${err.message}`, 'error');
+        }
+      });
+
+      // Picture-in-Picture Toggle
+      const pipBtn = document.getElementById('pipBtn');
+      if (pipBtn && document.pictureInPictureEnabled) {
+        pipBtn.style.display = 'inline-flex';
+        pipBtn.addEventListener('click', async () => {
+          try {
+            if (document.pictureInPictureElement) await document.exitPictureInPicture();
+            else await videoEl.requestPictureInPicture();
+          } catch (_) {}
+          showControls();
+        });
+      }
 
       // Settings Sliders & Buttons
       document.getElementById('posXSlider').addEventListener('input', (e) => {

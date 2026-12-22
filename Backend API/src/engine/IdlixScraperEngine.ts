@@ -1,4 +1,11 @@
 import { connect } from 'puppeteer-real-browser';
+import {
+  DOH_TEMPLATES,
+  DohProvider,
+  getDohProvider,
+  isBlockedOrigin,
+  resolveHostViaDoh,
+} from '../services/RuntimeConfig.js';
 
 export interface ResolvedPlaybackResult {
   title: string;
@@ -14,7 +21,10 @@ export class IdlixScraperEngine {
   private page: any = null;
   private isReady = false;
   private initPromise: Promise<void> | null = null;
-  private baseUrl = process.env.IDLIX_BASE_URL || 'https://z2.idlixku.com';
+  private configuredBaseUrl = process.env.IDLIX_BASE_URL || 'https://z2.idlixku.com';
+  private baseUrl = this.configuredBaseUrl;
+  private blockedRedirectDetected = false;
+  private lastWarning: string | null = null;
   private authIdentifier = process.env.IDLIX_IDENTIFIER || '';
   private authPassword = process.env.IDLIX_PASSWORD || '';
   private isLoggedIn = false;
@@ -54,6 +64,36 @@ export class IdlixScraperEngine {
           '--window-size=1280,800',
           '--lang=id-ID,id,en-US,en',
         ];
+
+        const dohProvider = getDohProvider();
+        if (dohProvider !== 'system') {
+          browserArgs.push(
+            '--enable-features=DnsOverHttps',
+            '--dns-over-https-mode=secure',
+            `--dns-over-https-templates=${DOH_TEMPLATES[dohProvider]}`
+          );
+          try {
+            const configuredHost = new URL(this.configuredBaseUrl).hostname;
+            const candidateHosts = Array.from(
+              new Set([configuredHost, 'z2.idlixku.com', 'z3.idlixku.com', 'z4.idlixku.com', 'e2e.majorplay.net'])
+            );
+            const settled = await Promise.allSettled(
+              candidateHosts.map((host) => resolveHostViaDoh(host, dohProvider))
+            );
+            const rules: string[] = [];
+            for (const item of settled) {
+              if (item.status === 'fulfilled' && item.value.ok && item.value.ips.length > 0) {
+                rules.push(`MAP ${item.value.hostname} ${item.value.ips[0]}`);
+              }
+            }
+            if (rules.length > 0) {
+              browserArgs.push(`--host-resolver-rules=${rules.join(', ')}`);
+              console.log(`[ScraperEngine] Applied DoH (${dohProvider}) resolver rules for ${rules.length} host(s).`);
+            }
+          } catch (dnsErr: any) {
+            console.warn(`[ScraperEngine] DoH pre-resolve warning: ${dnsErr?.message || dnsErr}`);
+          }
+        }
 
         // Option A: puppeteer-real-browser with Xvfb virtual display on Linux VPS & SOCKS5 proxy
         const customConfig: any = {};
@@ -127,14 +167,30 @@ export class IdlixScraperEngine {
         );
 
         console.log(`[ScraperEngine] Cloudflare challenge bypassed successfully! Page Title: "${await this.page.title()}"`);
+        const pageTitle = await this.page.title().catch(() => '');
+        const finalUrl = this.page.url();
+        if (isBlockedOrigin(finalUrl, pageTitle)) {
+          let blockedOrigin = finalUrl;
+          try {
+            blockedOrigin = new URL(finalUrl).origin;
+          } catch (_) {}
+          this.baseUrl = this.configuredBaseUrl;
+          this.blockedRedirectDetected = true;
+          this.lastWarning = `Terdeteksi pengalihan ISP (${blockedOrigin}). Ubah DNS-over-HTTPS di Pengaturan untuk membuka blokir.`;
+          this.isReady = false;
+          console.warn(`[ScraperEngine] ${this.lastWarning}`);
+          return;
+        }
+
         try {
-          const finalUrl = this.page.url();
           const detectedOrigin = new URL(finalUrl).origin;
           if (detectedOrigin && detectedOrigin.startsWith('http')) {
             console.log(`[ScraperEngine] Auto-detected active upstream IDLIX origin: ${detectedOrigin} (configured: ${this.baseUrl})`);
             this.baseUrl = detectedOrigin;
           }
         } catch (_) {}
+        this.blockedRedirectDetected = false;
+        this.lastWarning = null;
         this.isReady = true;
 
         try {
@@ -161,11 +217,36 @@ export class IdlixScraperEngine {
     return this.initPromise;
   }
 
-  public getSessionStatus(): { isReady: boolean; targetUrl: string; isLoggedIn: boolean } {
+  public async reinitializeWithConfig(): Promise<void> {
+    if (this.initPromise) {
+      try {
+        await this.initPromise;
+      } catch (_) {}
+    }
+    await this.close();
+    this.baseUrl = this.configuredBaseUrl;
+    this.blockedRedirectDetected = false;
+    this.lastWarning = null;
+    this.isLoggedIn = false;
+    this.loggedUser = null;
+    await this.init();
+  }
+
+  public getSessionStatus(): {
+    isReady: boolean;
+    targetUrl: string;
+    isLoggedIn: boolean;
+    dohProvider: DohProvider;
+    blockedRedirectDetected: boolean;
+    lastWarning: string | null;
+  } {
     return {
       isReady: this.isReady && this.page !== null && !this.page.isClosed(),
       targetUrl: this.baseUrl,
       isLoggedIn: this.isLoggedIn,
+      dohProvider: getDohProvider(),
+      blockedRedirectDetected: this.blockedRedirectDetected,
+      lastWarning: this.lastWarning,
     };
   }
 

@@ -4,9 +4,21 @@ import { execFile } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import zlib from 'node:zlib';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { IdlixScraperEngine } from '../engine/IdlixScraperEngine.js';
 import { globalCache } from '../services/CacheService.js';
+import {
+  DEFAULT_DOH_PROVIDER,
+  DohProvider,
+  VALID_DOH_PROVIDERS,
+  getDohProvider,
+  getSubdlApiKey,
+  getSubdlKeyInfo,
+  resolveHostViaDoh,
+  setDohProvider,
+  setSubdlApiKey,
+} from '../services/RuntimeConfig.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -1018,4 +1030,354 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
   fastify.get('/auth/status', handleAuthStatus);
   fastify.post('/api/auth/logout', handleAuthLogout);
   fastify.post('/auth/logout', handleAuthLogout);
+
+  // ==========================================
+  // DNS-over-HTTPS (DoH) Settings & Diagnostics
+  // ==========================================
+  fastify.get('/api/settings/doh', async () => {
+    return {
+      provider: getDohProvider(),
+      defaultProvider: DEFAULT_DOH_PROVIDER,
+      session: engine.getSessionStatus(),
+    };
+  });
+
+  fastify.post<{ Body: { provider?: string } }>('/api/settings/doh', async (req, reply) => {
+    const rawProvider = String(req.body?.provider || '').toLowerCase() as DohProvider;
+    if (!VALID_DOH_PROVIDERS.includes(rawProvider)) {
+      return reply.status(400).send({
+        success: false,
+        message: 'Provider DNS tidak valid. Gunakan: google, cloudflare, adguard, atau system.',
+      });
+    }
+
+    const saved = setDohProvider(rawProvider);
+    let initError: string | null = null;
+    try {
+      await engine.reinitializeWithConfig();
+    } catch (err: any) {
+      initError = err?.message || 'Gagal memulai ulang sesi scraper';
+    }
+
+    const session = engine.getSessionStatus();
+    const ok = !initError && !session.blockedRedirectDetected;
+    return {
+      success: ok,
+      provider: saved,
+      session,
+      message: initError
+        ? `DNS disimpan (${saved}), tetapi gagal memuat ulang sesi: ${initError}`
+        : session.blockedRedirectDetected
+          ? session.lastWarning || 'Pengalihan blokir ISP masih terdeteksi.'
+          : `DNS-over-HTTPS (${saved}) berhasil disimpan & diterapkan!`,
+    };
+  });
+
+  fastify.post<{ Body: { provider?: string; hostname?: string } }>('/api/settings/doh/test', async (req) => {
+    const rawProvider = String(req.body?.provider || getDohProvider()).toLowerCase() as DohProvider;
+    const provider: DohProvider = VALID_DOH_PROVIDERS.includes(rawProvider) ? rawProvider : getDohProvider();
+    let targetHost = req.body?.hostname?.trim() || '';
+    if (!targetHost) {
+      try {
+        targetHost = new URL(engine.getSessionStatus().targetUrl || 'https://z3.idlixku.com').hostname;
+      } catch (_) {
+        targetHost = 'z3.idlixku.com';
+      }
+    }
+    return resolveHostViaDoh(targetHost, provider);
+  });
+
+  // ==========================================
+  // SubDL Third-Party Subtitle Integration
+  // ==========================================
+  const cleanSubdlTitle = (rawTitle: string): { title: string; year?: number } => {
+    let cleaned = String(rawTitle || '').trim();
+    cleaned = cleaned.replace(/\s*[-—:]\s*S\d+\s*:?\s*E\d+.*$/i, '');
+    let year: number | undefined;
+    const yearMatch = cleaned.match(/[\s.(]((?:19|20)\d{2})(?:[\s.)]|$)/);
+    if (yearMatch) {
+      year = parseInt(yearMatch[1], 10);
+      cleaned = cleaned.replace(yearMatch[0], ' ');
+    }
+    cleaned = cleaned
+      .replace(/\b(2160p|1080p|720p|480p|4K|UHD|WEB-?DL|WEBRip|BluRay|BDRip|HDRip|DVDRip|CAM|TS|HDCAM|x264|x265|HEVC|H\.?264|H\.?265|AAC|DTS|V2|PROPER|REPACK|DKS)\b/gi, ' ')
+      .replace(/[._]/g, ' ')
+      .replace(/\s*-\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { title: cleaned || rawTitle.trim(), year };
+  };
+
+  const srtToWebVtt = (rawText: string): string => {
+    const normalized = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    if (normalized.trimStart().startsWith('WEBVTT')) {
+      return normalized;
+    }
+    return 'WEBVTT\n\n' + normalized.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+  };
+
+  const extractSubtitleFromZip = (buf: Buffer, preferIndo: boolean): string | null => {
+    // Locate End of Central Directory (0x06054b50)
+    let eocdOffset = -1;
+    const minOffset = Math.max(0, buf.length - 65557);
+    for (let i = buf.length - 22; i >= minOffset; i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset < 0) return null;
+
+    const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+    let cdOffset = buf.readUInt32LE(eocdOffset + 16);
+
+    const entries: Array<{
+      name: string;
+      method: number;
+      compSize: number;
+      localHeaderOffset: number;
+    }> = [];
+
+    for (let i = 0; i < totalEntries && cdOffset + 46 <= buf.length; i++) {
+      if (buf.readUInt32LE(cdOffset) !== 0x02014b50) break;
+      const method = buf.readUInt16LE(cdOffset + 10);
+      const compSize = buf.readUInt32LE(cdOffset + 20);
+      const nameLen = buf.readUInt16LE(cdOffset + 28);
+      const extraLen = buf.readUInt16LE(cdOffset + 30);
+      const commentLen = buf.readUInt16LE(cdOffset + 32);
+      const localHeaderOffset = buf.readUInt32LE(cdOffset + 42);
+      const name = buf.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString('utf-8');
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+
+      if (/\.(srt|vtt)$/i.test(name) && !name.startsWith('__MACOSX/')) {
+        entries.push({ name, method, compSize, localHeaderOffset });
+      }
+    }
+
+    if (entries.length === 0) return null;
+
+    const scored = entries.sort((a, b) => {
+      const score = (n: string) => {
+        const lower = n.toLowerCase();
+        let s = lower.endsWith('.vtt') ? 1 : 2;
+        if (preferIndo && /(^|[._\-\s])(id|ind|indo|indonesian)([._\-\s]|$)/.test(lower)) s += 10;
+        if (!preferIndo && /(^|[._\-\s])(en|eng|english)([._\-\s]|$)/.test(lower)) s += 10;
+        return s;
+      };
+      return score(b.name) - score(a.name);
+    });
+
+    for (const entry of scored) {
+      const lho = entry.localHeaderOffset;
+      if (lho + 30 > buf.length || buf.readUInt32LE(lho) !== 0x04034b50) continue;
+      const lNameLen = buf.readUInt16LE(lho + 26);
+      const lExtraLen = buf.readUInt16LE(lho + 28);
+      const dataStart = lho + 30 + lNameLen + lExtraLen;
+      const compData = buf.subarray(dataStart, dataStart + entry.compSize);
+      try {
+        if (entry.method === 0) {
+          return compData.toString('utf-8');
+        }
+        if (entry.method === 8) {
+          return zlib.inflateRawSync(compData).toString('utf-8');
+        }
+      } catch (_) {}
+    }
+
+    return null;
+  };
+
+  const fetchSubdlJson = async (url: string): Promise<{ ok: boolean; status: number; data: any }> => {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (IDLIX Web Player)' },
+        signal: AbortSignal.timeout(12000),
+      });
+      const text = await res.text();
+      let data: any = null;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        data = { status: false, error: text.slice(0, 120) };
+      }
+      return { ok: res.ok, status: res.status, data };
+    } catch (_) {
+      const browserRes = await engine.fetchViaBrowser(url);
+      const text = browserRes.bodyBuffer.toString('utf-8');
+      let data: any = null;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        data = { status: false, error: text.slice(0, 120) };
+      }
+      return { ok: browserRes.status >= 200 && browserRes.status < 300, status: browserRes.status, data };
+    }
+  };
+
+  fastify.get('/api/settings/subdl', async () => {
+    return getSubdlKeyInfo();
+  });
+
+  fastify.post<{ Body: { apiKey?: string; reset?: boolean } }>('/api/settings/subdl', async (req) => {
+    if (req.body?.reset) {
+      setSubdlApiKey(null);
+    } else {
+      setSubdlApiKey(req.body?.apiKey || '');
+    }
+    return { success: true, ...getSubdlKeyInfo() };
+  });
+
+  fastify.post<{ Body: { apiKey?: string } }>('/api/settings/subdl/test', async (req) => {
+    const key = (req.body?.apiKey || getSubdlApiKey()).trim();
+    if (!key) {
+      return { ok: false, message: 'SubDL API key tidak boleh kosong', count: 0 };
+    }
+    const url = `https://api.subdl.com/api/v1/subtitles?api_key=${encodeURIComponent(key)}&film_name=Avatar`;
+    try {
+      const res = await fetchSubdlJson(url);
+      if (res.ok && res.data?.status === true) {
+        const count = Array.isArray(res.data?.subtitles) ? res.data.subtitles.length : 0;
+        return { ok: true, message: `SubDL API Key valid & aktif! (${count} subtitle ditemukan)`, count };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, message: `SubDL menolak API key (HTTP ${res.status})`, count: 0 };
+      }
+      if (res.status === 429) {
+        return { ok: false, message: 'Kuota SubDL habis (HTTP 429)', count: 0 };
+      }
+      return { ok: false, message: res.data?.error || `HTTP ${res.status}`, count: 0 };
+    } catch (err: any) {
+      return { ok: false, message: err?.message || 'Gagal menghubungi SubDL', count: 0 };
+    }
+  });
+
+  fastify.get<{
+    Querystring: {
+      filmName?: string;
+      type?: string;
+      year?: string;
+      season?: string;
+      episode?: string;
+      sdId?: string;
+      languages?: string;
+      raw?: string;
+    };
+  }>('/api/subdl/search', async (req, reply) => {
+    const { filmName, type = 'movie', year, season, episode, sdId, languages = 'ID,EN', raw } = req.query;
+    const apiKey = getSubdlApiKey();
+    if (!apiKey) {
+      return reply.status(400).send({ status: false, error: 'SubDL API key belum diatur', subtitles: [], results: [] });
+    }
+
+    const cleaned = raw === '1' ? { title: (filmName || '').trim(), year: year ? parseInt(year, 10) : undefined } : cleanSubdlTitle(filmName || '');
+    const effectiveType = type === 'tv' || type === 'series' || season ? 'tv' : 'movie';
+    const params = new URLSearchParams({
+      api_key: apiKey,
+      languages: languages.replace(/\s+/g, '') || 'ID,EN',
+      type: effectiveType,
+    });
+
+    if (sdId && /^\d+$/.test(sdId)) {
+      params.set('sd_id', sdId);
+    } else if (cleaned.title) {
+      params.set('film_name', cleaned.title);
+    } else {
+      return reply.status(400).send({ status: false, error: 'filmName atau sdId wajib diisi', subtitles: [], results: [] });
+    }
+
+    const effectiveYear = year && /^\d{4}$/.test(year) ? year : cleaned.year ? String(cleaned.year) : '';
+    if (effectiveYear) params.set('year', effectiveYear);
+    if (effectiveType === 'tv') {
+      if (season && /^\d+$/.test(season)) params.set('season_number', season);
+      if (episode && /^\d+$/.test(episode)) params.set('episode_number', episode);
+    }
+
+    try {
+      const res = await fetchSubdlJson(`https://api.subdl.com/api/v1/subtitles?${params.toString()}`);
+      if (!res.ok) {
+        return reply.status(res.status).send({
+          status: false,
+          error: res.data?.error || `HTTP ${res.status}`,
+          subtitles: [],
+          results: [],
+          cleanedTitle: cleaned.title,
+        });
+      }
+      return {
+        status: Boolean(res.data?.status),
+        subtitles: Array.isArray(res.data?.subtitles) ? res.data.subtitles : [],
+        results: Array.isArray(res.data?.results) ? res.data.results : [],
+        cleanedTitle: cleaned.title,
+        error: res.data?.error || null,
+      };
+    } catch (err: any) {
+      return reply.status(502).send({
+        status: false,
+        error: err?.message || 'Gagal mencari subtitle di SubDL',
+        subtitles: [],
+        results: [],
+        cleanedTitle: cleaned.title,
+      });
+    }
+  });
+
+  fastify.get<{ Querystring: { url?: string; lang?: string } }>('/api/subdl/download', async (req, reply) => {
+    const rawUrl = (req.query.url || '').trim();
+    if (!rawUrl) {
+      return reply.status(400).send({ error: 'url parameter is required' });
+    }
+
+    const cleanPath = rawUrl.includes('?') ? rawUrl.substring(0, rawUrl.indexOf('?')) : rawUrl;
+    const downloadUrl = cleanPath.startsWith('http')
+      ? cleanPath
+      : `https://dl.subdl.com${cleanPath.startsWith('/') ? '' : '/'}${cleanPath}`;
+
+    try {
+      const parsed = new URL(downloadUrl);
+      if (!parsed.hostname.endsWith('subdl.com')) {
+        return reply.status(400).send({ error: 'Only subdl.com subtitle URLs are allowed' });
+      }
+    } catch (_) {
+      return reply.status(400).send({ error: 'Invalid subtitle download URL' });
+    }
+
+    const preferIndo = (req.query.lang || '').toLowerCase().startsWith('id');
+    try {
+      let bodyBuf: Buffer;
+      try {
+        const res = await fetch(downloadUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (IDLIX Web Player)' },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        bodyBuf = Buffer.from(await res.arrayBuffer());
+      } catch (_) {
+        const browserRes = await engine.fetchViaBrowser(downloadUrl);
+        if (browserRes.status < 200 || browserRes.status >= 300) {
+          return reply.status(browserRes.status).send({ error: `SubDL download returned ${browserRes.status}` });
+        }
+        bodyBuf = browserRes.bodyBuffer;
+      }
+
+      let rawSubText: string | null = null;
+      if (bodyBuf.length >= 2 && bodyBuf[0] === 0x50 && bodyBuf[1] === 0x4b) {
+        rawSubText = extractSubtitleFromZip(bodyBuf, preferIndo);
+        if (!rawSubText) {
+          return reply.status(422).send({ error: 'Tidak ada file .srt/.vtt valid di dalam arsip ZIP SubDL' });
+        }
+      } else {
+        rawSubText = bodyBuf.toString('utf-8');
+      }
+
+      reply.header('Content-Type', 'text/vtt; charset=utf-8');
+      reply.header('Access-Control-Allow-Origin', '*');
+      reply.header('Cache-Control', 'public, max-age=3600');
+      return reply.send(srtToWebVtt(rawSubText));
+    } catch (err: any) {
+      return reply.status(502).send({ error: err?.message || 'Gagal mengunduh subtitle SubDL' });
+    }
+  });
 };
