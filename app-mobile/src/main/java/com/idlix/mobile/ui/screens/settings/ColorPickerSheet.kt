@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.idlix.mobile.R
@@ -80,6 +85,8 @@ fun ColorPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -143,12 +150,11 @@ fun ColorPickerSheet(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = "Hue", color = TextDim, fontSize = 12.sp)
+                Text(text = stringResource(R.string.hue_label), color = TextDim, fontSize = 12.sp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(30.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .height(44.dp)
                         .pointerInput(state) {
                             detectTapGestures { offset ->
                                 val h = (offset.x / size.width).coerceIn(0f, 1f) * 360f
@@ -167,11 +173,15 @@ fun ColorPickerSheet(
                                     state.hue = h
                                 }
                             )
-                        }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     HueBar(
                         hue = state.hue,
-                        modifier = Modifier.matchParentSize()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(6.dp))
                     )
                 }
             }
@@ -182,7 +192,7 @@ fun ColorPickerSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Opacity", color = TextDim, fontSize = 12.sp)
+                        Text(text = stringResource(R.string.alpha_label), color = TextDim, fontSize = 12.sp)
                         Text(
                             text = "${(state.alpha * 100).toInt()}%",
                             color = TextMuted,
@@ -192,8 +202,7 @@ fun ColorPickerSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(30.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .height(44.dp)
                             .pointerInput(state) {
                                 detectTapGestures { offset ->
                                     val a = (offset.x / size.width).coerceIn(0f, 1f)
@@ -212,12 +221,16 @@ fun ColorPickerSheet(
                                         state.alpha = a
                                     }
                                 )
-                            }
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
                         AlphaBar(
                             baseColor = state.currentColor,
                             alpha = state.alpha,
-                            modifier = Modifier.matchParentSize()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(6.dp))
                         )
                     }
                 }
@@ -229,7 +242,7 @@ fun ColorPickerSheet(
                     hexInput = it
                     state.setHex(it)
                 },
-                label = { Text("HEX Code", color = TextDim) },
+                label = { Text(stringResource(R.string.hex_label), color = TextDim) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = SurfaceVariantDark,
@@ -252,12 +265,15 @@ fun ColorPickerSheet(
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                     ) {
                         swatchesToShow.forEach { col ->
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(44.dp)
+                                    .clip(CircleShape)
                                     .clickable {
                                         state.setColor(col)
                                         hexInput = state.currentHex
@@ -278,15 +294,24 @@ fun ColorPickerSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
                 ) {
-                    Text(text = stringResource(R.string.cancel), color = TextWhite)
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = TextWhite,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Button(
@@ -295,11 +320,20 @@ fun ColorPickerSheet(
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
                 ) {
-                    Text(text = stringResource(R.string.apply), color = Color.White)
+                    Text(
+                        text = stringResource(R.string.apply),
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

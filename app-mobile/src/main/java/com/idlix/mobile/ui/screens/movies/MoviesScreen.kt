@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -124,7 +125,7 @@ fun MoviesScreen(
                             posterUrl = movie.fullPosterUrl,
                             rating = movie.voteAverage?.toDoubleOrNull(),
                             quality = movie.quality,
-                            width = 110.dp,
+                            width = null,
                             onClick = { onNavigateToDetail("movie", movie.slug) }
                         )
                     }
@@ -137,7 +138,7 @@ fun MoviesScreen(
                                     .padding(vertical = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = IdlixRed, modifier = Modifier.height(28.dp))
+                                CircularProgressIndicator(color = IdlixRed, modifier = Modifier.size(28.dp))
                             }
                         }
                     }

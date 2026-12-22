@@ -38,6 +38,16 @@
     <string name="episode_badge">Eps %d</string>
     <string name="subtitles">Subtitle</string>
     <string name="indonesian">Bahasa Indonesia</string>
+    <string name="english">English</string>
+    <string name="primary_subtitle_languages">Pilihan Bahasa Utama</string>
+    <string name="indonesian_subtitle">Indonesia</string>
+    <string name="english_subtitle">English</string>
+    <string name="active_now">Aktif</string>
+    <string name="click_to_select">Pilih</string>
+    <string name="subtitle_lang_all">Semua</string>
+    <string name="subtitle_language">Subtitle Bahasa</string>
+    <string name="change_subtitle">Ganti →</string>
+    <string name="close">Tutup</string>
     <string name="audio">Audio</string>
     <string name="skip_intro">Lewati Intro</string>
     <string name="next_episode">Episode Selanjutnya</string>
@@ -319,4 +329,14 @@
     <string name="turnstile_title">Verifikasi Keamanan</string>
     <string name="turnstile_desc">Selesaikan pemeriksaan keamanan di bawah ini untuk memutar video.</string>
     <string name="turnstile_failed_format">Verifikasi gagal (%s). Silakan coba lagi.</string>
+    <string name="show_more">Selengkapnya</string>
+    <string name="show_less">Tutup</string>
+    <string name="auto_detect_server">Deteksi Otomatis Server</string>
+    <string name="update_downloading_badge">MENGUNDUH</string>
+    <string name="update_downloading_title">Mengunduh Pembaruan (v%1$s)</string>
+    <string name="update_downloading_message">Versi terbaru v%1$s tersedia. Pembaruan sedang diunduh secara otomatis...</string>
+    <string name="update_background_btn">Latar Belakang</string>
+    <string name="hue_label">Warna (Hue)</string>
+    <string name="center_action">Tengah</string>
+    <string name="nudge_label">Geser:</string>
 </resources>

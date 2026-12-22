@@ -46,13 +46,13 @@ fun MobileMovieCard(
     posterUrl: String?,
     rating: Double?,
     quality: String? = null,
-    width: Dp = 120.dp,
+    width: Dp? = 120.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
-            .width(width)
+            .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
     ) {

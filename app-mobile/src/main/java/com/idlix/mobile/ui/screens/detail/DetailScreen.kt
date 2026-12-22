@@ -41,8 +41,6 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -385,54 +383,6 @@ fun DetailScreen(
                             Spacer(modifier = Modifier.height(14.dp))
                         }
 
-                        // Primary Play / Watch Now CTA Button
-                        item {
-                            Button(
-                                onClick = { viewModel.playCurrentMedia() },
-                                colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                val buttonText = if (uiState.isStreamLoading) {
-                                    stringResource(R.string.connecting_to_media)
-                                } else if (uiState.series != null) {
-                                    val playingEp = uiState.playingEpisode
-                                    val selectedEp = uiState.selectedEpisode ?: uiState.episodes.firstOrNull()
-                                    if (uiState.resolvedStream != null && playingEp != null) {
-                                        "Sedang Diputar: S${uiState.playingSeasonNumber ?: (uiState.selectedSeason?.seasonNumber ?: 1)}E${playingEp.episodeNumber}"
-                                    } else if (selectedEp != null) {
-                                        "Putar S${uiState.selectedSeason?.seasonNumber ?: 1}E${selectedEp.episodeNumber}: ${selectedEp.name}"
-                                    } else {
-                                        stringResource(R.string.play_now)
-                                    }
-                                } else {
-                                    if (uiState.resolvedStream != null) {
-                                        "Sedang Diputar"
-                                    } else {
-                                        stringResource(R.string.play_now)
-                                    }
-                                }
-                                Text(
-                                    text = buttonText,
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-
                         // Offline Download (movie, or selected episode for series)
                         item {
                             val targetId = uiState.movie?.id
@@ -493,7 +443,8 @@ fun DetailScreen(
                                         fontSize = 13.sp,
                                         lineHeight = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Row(
                                         modifier = Modifier.weight(1f),
@@ -511,6 +462,7 @@ fun DetailScreen(
                                                 lineHeight = 15.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
+                                                softWrap = false,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
@@ -522,7 +474,8 @@ fun DetailScreen(
                                         fontSize = 12.sp,
                                         lineHeight = 16.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -532,19 +485,23 @@ fun DetailScreen(
                         // Actions Row (Watchlist, Share)
                         item {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Surface(
-                                    color = Color.White.copy(alpha = 0.08f),
+                                    color = Color.White.copy(alpha = 0.06f),
                                     shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .height(46.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { viewModel.toggleBookmark(contentType, slug) }
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(vertical = 10.dp),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 12.dp),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -559,16 +516,21 @@ fun DetailScreen(
                                             text = if (uiState.isBookmarked) stringResource(R.string.in_my_list) else stringResource(R.string.my_list),
                                             color = TextWhite,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
 
                                 Surface(
-                                    color = Color.White.copy(alpha = 0.08f),
+                                    color = Color.White.copy(alpha = 0.06f),
                                     shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .height(46.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable {
                                             val shareTitle = context.getString(R.string.share)
@@ -583,7 +545,9 @@ fun DetailScreen(
                                         }
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(vertical = 10.dp),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 12.dp),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -598,7 +562,10 @@ fun DetailScreen(
                                             text = stringResource(R.string.share),
                                             color = TextWhite,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -652,7 +619,7 @@ fun DetailScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = if (isOverviewExpanded) "Tutup" else "Selengkapnya",
+                                        text = if (isOverviewExpanded) stringResource(R.string.show_less) else stringResource(R.string.show_more),
                                         color = IdlixRed,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold

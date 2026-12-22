@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.text.Cue
@@ -184,7 +186,10 @@ fun SubtitlePositionEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -198,7 +203,9 @@ fun SubtitlePositionEditorScreen(
                         text = stringResource(R.string.subtitle_position),
                         color = TextWhite,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "X: ${(state.posX * 100).toInt()}% • Y: ${(state.posY * 100).toInt()}%",
@@ -208,36 +215,56 @@ fun SubtitlePositionEditorScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.width(8.dp))
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
                     onClick = { state.nudge(0.50f - state.posX, 0f) },
-                    modifier = Modifier.height(40.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.height(44.dp)
                 ) {
                     Icon(
                         Icons.Default.CenterFocusStrong,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = TextWhite
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Center", color = TextWhite, fontSize = 11.sp)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.center_action),
+                        color = TextWhite,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
                 OutlinedButton(
                     onClick = { state.resetToDefault() },
-                    modifier = Modifier.height(40.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.height(44.dp)
                 ) {
                     Icon(
                         Icons.Default.Refresh,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = TextWhite
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.reset), color = TextWhite, fontSize = 11.sp)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.reset),
+                        color = TextWhite,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
                 Button(
@@ -246,16 +273,25 @@ fun SubtitlePositionEditorScreen(
                         onBack()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                    modifier = Modifier.height(40.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.height(44.dp)
                 ) {
                     Icon(
                         Icons.Default.Check,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = Color.White
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.save), color = Color.White, fontSize = 12.sp)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.save),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
@@ -278,7 +314,7 @@ fun SubtitlePositionEditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Nudge:",
+                    text = stringResource(R.string.nudge_label),
                     color = TextDim,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -286,42 +322,47 @@ fun SubtitlePositionEditorScreen(
 
                 IconButton(
                     onClick = { state.nudge(-0.01f, 0f, snapCenter = true) },
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Left", tint = TextWhite)
                 }
 
                 IconButton(
                     onClick = { state.nudge(0f, -0.01f, snapCenter = true) },
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Up", tint = TextWhite)
                 }
 
                 IconButton(
                     onClick = { state.nudge(0f, 0.01f, snapCenter = true) },
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Down", tint = TextWhite)
                 }
 
                 IconButton(
                     onClick = { state.nudge(0.01f, 0f, snapCenter = true) },
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Right", tint = TextWhite)
                 }
             }
 
+            Spacer(modifier = Modifier.width(8.dp))
+
             Box(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .background(Color.Black.copy(alpha = 0.60f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = stringResource(R.string.editor_hint_mobile),
                     color = TextWhite.copy(alpha = 0.8f),
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

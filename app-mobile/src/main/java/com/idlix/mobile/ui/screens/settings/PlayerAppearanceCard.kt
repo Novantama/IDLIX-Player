@@ -339,12 +339,13 @@ fun PlayerAppearanceCard(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp)
                         ) {
                             Icon(
                                 Icons.Default.Palette,
                                 contentDescription = null,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(16.dp),
                                 tint = if (isCustomBox) Color.White else TextWhite
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -356,7 +357,10 @@ fun PlayerAppearanceCard(
                                 },
                                 color = if (isCustomBox) Color.White else TextWhite,
                                 fontSize = 12.sp,
-                                fontWeight = if (isCustomBox) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -395,7 +399,10 @@ fun PlayerAppearanceCard(
                         text = stringResource(R.string.adjust_subtitle_position),
                         color = TextWhite,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -474,6 +481,7 @@ fun OptionPillButton(
             fontSize = 12.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -495,6 +503,7 @@ fun MobileColorSwatch(
     Box(
         modifier = modifier
             .size(44.dp)
+            .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -538,6 +547,7 @@ fun CustomColorSwatch(
     Box(
         modifier = modifier
             .size(44.dp)
+            .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -563,7 +573,7 @@ fun CustomColorSwatch(
             } else {
                 Icon(
                     imageVector = Icons.Default.Palette,
-                    contentDescription = "Custom Color",
+                    contentDescription = stringResource(R.string.color_custom),
                     tint = TextWhite,
                     modifier = Modifier.size(16.dp)
                 )

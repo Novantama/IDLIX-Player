@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -120,7 +121,7 @@ fun SeriesScreen(
                             title = series.title,
                             posterUrl = series.fullPosterUrl,
                             rating = series.voteAverage?.toDoubleOrNull(),
-                            width = 110.dp,
+                            width = null,
                             onClick = { onNavigateToDetail("series", series.slug) }
                         )
                     }
@@ -133,7 +134,7 @@ fun SeriesScreen(
                                     .padding(vertical = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = IdlixRed, modifier = Modifier.height(28.dp))
+                                CircularProgressIndicator(color = IdlixRed, modifier = Modifier.size(28.dp))
                             }
                         }
                     }

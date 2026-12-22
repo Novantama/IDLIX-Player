@@ -256,7 +256,7 @@ fun SubtitleModalBottomSheet(
 
                             IconButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
@@ -439,11 +439,21 @@ fun SubtitleModalBottomSheet(
                                 onSubmitManualSearch()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
                         ) {
-                            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.subdl_search_action))
+                            Text(
+                                text = stringResource(R.string.subdl_search_action),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         if (isUsingSessionOverride) {
@@ -714,13 +724,13 @@ fun SubtitleModalBottomSheet(
                                     // Manual Search Icon Button
                                     IconButton(
                                         onClick = onOpenManualSearch,
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(40.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
                                             contentDescription = stringResource(R.string.subdl_manual_search),
                                             tint = IdlixRed,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
 
@@ -728,13 +738,13 @@ fun SubtitleModalBottomSheet(
                                     if (!isSearchingSubdl) {
                                         IconButton(
                                             onClick = onSearchSubdl,
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(40.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.retry),
                                                 tint = IdlixRed,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }

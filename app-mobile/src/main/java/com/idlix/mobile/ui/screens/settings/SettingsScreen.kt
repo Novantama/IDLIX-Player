@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -127,6 +130,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -188,29 +192,54 @@ fun SettingsScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = { viewModel.testBackend() },
                             enabled = !uiState.isTestingBackend,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
                             if (uiState.isTestingBackend) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = IdlixRed)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = IdlixRed,
+                                    strokeWidth = 2.dp
+                                )
                             } else {
-                                Text(stringResource(R.string.test_connection), color = TextWhite, maxLines = 1)
+                                Text(
+                                    text = stringResource(R.string.test_connection),
+                                    color = TextWhite,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
 
                         Button(
                             onClick = { viewModel.saveBackendUrl() },
                             colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
-                            Text(stringResource(R.string.save_url), maxLines = 1)
+                            Text(
+                                text = stringResource(R.string.save_url),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -219,17 +248,28 @@ fun SettingsScreen(
                     OutlinedButton(
                         onClick = { viewModel.autoDetectServer() },
                         enabled = !uiState.isTestingBackend,
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(18.dp),
                             tint = TextWhite
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Auto-Detect Server", color = TextWhite, maxLines = 1)
+                        Text(
+                            text = stringResource(R.string.auto_detect_server),
+                            color = TextWhite,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -257,6 +297,7 @@ fun SettingsScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onNavigateToAccount)
             ) {
                 Column(
@@ -299,6 +340,7 @@ fun SettingsScreen(
 
                         val statusColor = if (authedUser != null) Color(0xFF4CAF50) else TextMuted
                         val statusBg = if (authedUser != null) Color(0x224CAF50) else Color(0x1FFFFFFF)
+                        Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
                                 .background(statusBg, RoundedCornerShape(999.dp))
@@ -321,13 +363,19 @@ fun SettingsScreen(
                     Button(
                         onClick = onNavigateToAccount,
                         colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 10.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
                         Text(
                             text = if (authedUser != null) stringResource(R.string.account_manage_button) else stringResource(R.string.account_sign_in_button),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -358,7 +406,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { viewModel.selectSubdlMode(true) }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -366,9 +414,14 @@ fun SettingsScreen(
                             onClick = { viewModel.selectSubdlMode(true) },
                             colors = RadioButtonDefaults.colors(selectedColor = IdlixRed, unselectedColor = TextDim)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(stringResource(R.string.subdl_mode_default), color = TextWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = stringResource(R.string.subdl_mode_default),
+                                color = if (uiState.useDefaultSubdl) TextWhite else TextMuted,
+                                fontSize = 13.sp,
+                                fontWeight = if (uiState.useDefaultSubdl) FontWeight.SemiBold else FontWeight.Medium
+                            )
                             Text(stringResource(R.string.subdl_mode_default_desc), color = TextDim, fontSize = 11.sp)
                         }
                     }
@@ -377,7 +430,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { viewModel.selectSubdlMode(false) }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -385,9 +438,14 @@ fun SettingsScreen(
                             onClick = { viewModel.selectSubdlMode(false) },
                             colors = RadioButtonDefaults.colors(selectedColor = IdlixRed, unselectedColor = TextDim)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(stringResource(R.string.subdl_mode_custom), color = TextWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = stringResource(R.string.subdl_mode_custom),
+                                color = if (!uiState.useDefaultSubdl) TextWhite else TextMuted,
+                                fontSize = 13.sp,
+                                fontWeight = if (!uiState.useDefaultSubdl) FontWeight.SemiBold else FontWeight.Medium
+                            )
                             Text(stringResource(R.string.subdl_mode_custom_desc), color = TextDim, fontSize = 11.sp)
                         }
                     }
@@ -434,29 +492,54 @@ fun SettingsScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = { viewModel.testSubdl() },
                             enabled = !uiState.isTestingSubdl,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
                             if (uiState.isTestingSubdl) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = IdlixRed)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = IdlixRed,
+                                    strokeWidth = 2.dp
+                                )
                             } else {
-                                Text(stringResource(R.string.test_key), color = TextWhite, maxLines = 1)
+                                Text(
+                                    text = stringResource(R.string.test_key),
+                                    color = TextWhite,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
 
                         Button(
                             onClick = { viewModel.saveSubdlKey() },
                             colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
-                            Text(stringResource(R.string.save_key), maxLines = 1)
+                            Text(
+                                text = stringResource(R.string.save_key),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -532,8 +615,8 @@ fun SettingsScreen(
                                 Text(
                                     text = title,
                                     color = if (uiState.selectedDnsProvider == id) TextWhite else TextMuted,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (uiState.selectedDnsProvider == id) FontWeight.SemiBold else FontWeight.Normal
+                                    fontSize = 13.sp,
+                                    fontWeight = if (uiState.selectedDnsProvider == id) FontWeight.SemiBold else FontWeight.Medium
                                 )
                                 Text(
                                     text = desc,
@@ -557,29 +640,54 @@ fun SettingsScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = { viewModel.testDns() },
                             enabled = !uiState.isTestingDns,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
                             if (uiState.isTestingDns) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = IdlixRed)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = IdlixRed,
+                                    strokeWidth = 2.dp
+                                )
                             } else {
-                                Text(if (uiState.isTestingDns) stringResource(R.string.testing_dns) else stringResource(R.string.test_dns), color = TextWhite, maxLines = 1)
+                                Text(
+                                    text = stringResource(R.string.test_dns),
+                                    color = TextWhite,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
 
                         Button(
                             onClick = { viewModel.saveDnsProvider() },
                             colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
-                            Text(stringResource(R.string.save_dns), maxLines = 1)
+                            Text(
+                                text = stringResource(R.string.save_dns),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -625,14 +733,38 @@ fun SettingsScreen(
                     OutlinedButton(
                         onClick = { viewModel.clearImageCache() },
                         enabled = !uiState.cacheCleared,
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
                     ) {
                         if (uiState.cacheCleared) {
-                            Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF4CAF50))
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = Color(0xFF4CAF50),
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.cache_cleared), color = Color(0xFF4CAF50))
+                            Text(
+                                text = stringResource(R.string.cache_cleared),
+                                color = Color(0xFF4CAF50),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         } else {
-                            Text(stringResource(R.string.clear_image_cache), color = TextWhite)
+                            Text(
+                                text = stringResource(R.string.clear_image_cache),
+                                color = TextWhite,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -691,15 +823,21 @@ fun SettingsScreen(
                                         ),
                                         color = TextWhite,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
                                     if (currentUpdateState.totalBytes > 0L) {
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         val downloadedMb = currentUpdateState.downloadedBytes.toFloat() / (1024f * 1024f)
                                         val totalMb = currentUpdateState.totalBytes.toFloat() / (1024f * 1024f)
                                         Text(
                                             text = stringResource(R.string.update_downloading_bytes, downloadedMb, totalMb),
                                             color = TextDim,
-                                            fontSize = 11.sp
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -736,7 +874,7 @@ fun SettingsScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedButton(
@@ -748,13 +886,20 @@ fun SettingsScreen(
                                             isManualCheck = true
                                         )
                                     },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Text(
                                         text = stringResource(R.string.update_recheck_btn),
                                         color = TextWhite,
-                                        maxLines = 1
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
@@ -763,12 +908,19 @@ fun SettingsScreen(
                                         AppUpdateManager.installApk(context, currentUpdateState.apkFile)
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Text(
                                         text = stringResource(R.string.update_install_btn, currentUpdateState.latestVersion),
-                                        maxLines = 1
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -822,7 +974,10 @@ fun SettingsScreen(
                                 },
                                 enabled = !isChecking,
                                 colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
                             ) {
                                 if (isChecking) {
                                     CircularProgressIndicator(
@@ -831,15 +986,29 @@ fun SettingsScreen(
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.update_checking))
+                                    Text(
+                                        text = stringResource(R.string.update_checking),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.update_check_btn))
+                                    Text(
+                                        text = stringResource(R.string.update_check_btn),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

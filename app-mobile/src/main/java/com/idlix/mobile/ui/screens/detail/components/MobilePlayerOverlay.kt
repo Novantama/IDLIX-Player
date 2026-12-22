@@ -145,7 +145,7 @@ fun MobilePlayerOverlay(
                 ) {
                     IconButton(
                         onClick = onBackClick,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -181,7 +181,7 @@ fun MobilePlayerOverlay(
                     // CC Subtitle button
                     IconButton(
                         onClick = onOpenSubtitlePicker,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.ClosedCaption,
@@ -293,7 +293,9 @@ fun MobilePlayerOverlay(
                             text = "${formatDuration(effectivePos)} / ${formatDuration(durationMs)}",
                             color = TextWhite,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
                         )
 
                         Row(
@@ -302,7 +304,7 @@ fun MobilePlayerOverlay(
                         ) {
                             // Quick Subtitle Button (Sub: ID, Sub: EN, Sub: OFF)
                             Surface(
-                                color = if (isSubtitleEnabled) IdlixRed.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.1f),
+                                color = if (isSubtitleEnabled) IdlixRed.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
                                 border = if (isSubtitleEnabled) BorderStroke(1.dp, IdlixRed) else null,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
@@ -314,15 +316,15 @@ fun MobilePlayerOverlay(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isSubtitleEnabled) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionDisabled,
                                         contentDescription = stringResource(R.string.subtitles),
                                         tint = if (isSubtitleEnabled) IdlixRed else Color.White.copy(alpha = 0.7f),
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(5.dp))
                                     val currentLangBadge = if (!isSubtitleEnabled) {
                                         "OFF"
                                     } else {
@@ -332,8 +334,10 @@ fun MobilePlayerOverlay(
                                     Text(
                                         text = "Sub: $currentLangBadge",
                                         color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -352,20 +356,22 @@ fun MobilePlayerOverlay(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Speed,
                                         contentDescription = stringResource(R.string.playback_speed),
                                         tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = playbackSpeed.shortLabel,
                                         color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -373,7 +379,7 @@ fun MobilePlayerOverlay(
                             // Bottom-right Fullscreen Expand/Exit button
                             IconButton(
                                 onClick = onToggleFullscreen,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(44.dp)
                             ) {
                                 Icon(
                                     imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -531,7 +537,7 @@ fun MobilePlayerOverlay(
                         )
                         IconButton(
                             onClick = onDismissNextEpisode,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -560,13 +566,18 @@ fun MobilePlayerOverlay(
                         Button(
                             onClick = onPlayNextEpisode,
                             colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.play_next_episode),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -116,14 +118,28 @@ fun AccountScreen(
             confirmButton = {
                 Button(
                     onClick = { viewModel.confirmReplaceSessions() },
-                    colors = ButtonDefaults.buttonColors(containerColor = IdlixRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                    shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(stringResource(R.string.account_device_limit_confirm))
+                    Text(
+                        text = stringResource(R.string.account_device_limit_confirm),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissDeviceLimitPrompt() }) {
-                    Text(stringResource(R.string.cancel), color = TextMuted)
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = TextMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         )
@@ -162,6 +178,7 @@ fun AccountScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -329,6 +346,7 @@ fun AccountScreen(
                                 },
                                 enabled = !uiState.isSigningIn,
                                 colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -340,11 +358,22 @@ fun AccountScreen(
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.account_signing_in))
+                                    Text(
+                                        text = stringResource(R.string.account_signing_in),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 } else {
                                     Text(
                                         text = stringResource(R.string.account_sign_in_btn),
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -406,25 +435,40 @@ fun AccountScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedButton(
                                     onClick = { viewModel.refreshAccount() },
                                     enabled = !uiState.isRefreshing,
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
                                 ) {
                                     if (uiState.isRefreshing) {
-                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = IdlixRed)
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            color = IdlixRed,
+                                            strokeWidth = 2.dp
+                                        )
                                     } else {
                                         Icon(
                                             imageVector = Icons.Default.Refresh,
                                             contentDescription = null,
                                             tint = TextWhite,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(stringResource(R.string.account_refresh_btn), color = TextWhite, maxLines = 1)
+                                        Text(
+                                            text = stringResource(R.string.account_refresh_btn),
+                                            color = TextWhite,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
 
@@ -432,16 +476,26 @@ fun AccountScreen(
                                     onClick = { viewModel.signOut(everywhere = false) },
                                     enabled = !uiState.isSigningOut,
                                     colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Logout,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.account_sign_out), maxLines = 1)
+                                    Text(
+                                        text = stringResource(R.string.account_sign_out),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
 
@@ -473,7 +527,10 @@ fun AccountScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Devices,
                                         contentDescription = null,
@@ -485,9 +542,13 @@ fun AccountScreen(
                                         text = stringResource(R.string.account_active_sessions),
                                         color = TextWhite,
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+
+                                Spacer(modifier = Modifier.width(8.dp))
 
                                 TextButton(
                                     onClick = { viewModel.loadSessions() },
@@ -496,7 +557,10 @@ fun AccountScreen(
                                     Text(
                                         text = stringResource(R.string.account_load_sessions),
                                         color = IdlixRed,
-                                        fontSize = 12.sp
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -515,7 +579,9 @@ fun AccountScreen(
                                             text = session.displayLabel,
                                             color = TextWhite,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         if (session.isCurrent) {
                                             Text(
@@ -543,12 +609,19 @@ fun AccountScreen(
                             if (uiState.sessions.size > 1) {
                                 OutlinedButton(
                                     onClick = { viewModel.logoutOtherSessions() },
-                                    modifier = Modifier.fillMaxWidth()
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
                                 ) {
                                     Text(
                                         text = stringResource(R.string.account_logout_others),
                                         color = TextWhite,
-                                        fontSize = 12.sp
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

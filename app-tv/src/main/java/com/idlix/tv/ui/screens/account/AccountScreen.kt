@@ -548,7 +548,10 @@ fun AccountScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Devices,
                                     contentDescription = null,
@@ -560,9 +563,13 @@ fun AccountScreen(
                                     text = stringResource(R.string.account_active_sessions),
                                     color = NetflixWhite,
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(12.dp))
 
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
@@ -579,7 +586,10 @@ fun AccountScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.account_load_sessions),
-                                        fontSize = 12.sp
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
 
@@ -597,7 +607,10 @@ fun AccountScreen(
                                     ) {
                                         Text(
                                             text = stringResource(R.string.account_logout_others),
-                                            fontSize = 12.sp
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -613,12 +626,14 @@ fun AccountScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = session.displayLabel,
                                         color = NetflixWhite,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                     )
                                     if (session.isCurrent) {
                                         Text(
@@ -630,6 +645,7 @@ fun AccountScreen(
                                 }
 
                                 if (!session.isCurrent && session.sessionHandle.isNotBlank()) {
+                                    Spacer(modifier = Modifier.width(12.dp))
                                     Button(
                                         onClick = { viewModel.revokeSession(session.sessionHandle) },
                                         colors = ButtonDefaults.colors(
@@ -639,11 +655,14 @@ fun AccountScreen(
                                             focusedContentColor = NetflixWhite
                                         ),
                                         shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                                        modifier = Modifier.height(34.dp)
+                                        modifier = Modifier.height(36.dp)
                                     ) {
                                         Text(
                                             text = stringResource(R.string.account_revoke_session),
-                                            fontSize = 11.sp
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }

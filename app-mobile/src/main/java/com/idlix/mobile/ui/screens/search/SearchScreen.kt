@@ -165,7 +165,15 @@ fun SearchScreen(
                                 viewModel.onQueryChange(keyword)
                                 focusManager.clearFocus()
                             },
-                            label = { Text(text = keyword, color = TextWhite, fontSize = 12.sp) },
+                            label = {
+                                Text(
+                                    text = keyword,
+                                    color = TextWhite,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
                             colors = SuggestionChipDefaults.suggestionChipColors(
                                 containerColor = SurfaceDark
                             ),
@@ -185,7 +193,7 @@ fun SearchScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = uiState.error ?: "Search failed",
+                    text = uiState.error ?: stringResource(R.string.loading_error),
                     color = IdlixRed,
                     fontSize = 14.sp
                 )
@@ -219,7 +227,7 @@ fun SearchScreen(
                         posterUrl = item.fullPosterUrl,
                         rating = item.voteAverage?.toDoubleOrNull(),
                         quality = item.quality,
-                        width = 110.dp,
+                        width = null,
                         onClick = { onNavigateToDetail(type, item.slug) }
                     )
                 }

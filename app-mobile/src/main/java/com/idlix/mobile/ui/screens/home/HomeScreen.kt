@@ -123,11 +123,19 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = { viewModel.loadData() },
-                            colors = ButtonDefaults.buttonColors(containerColor = IdlixRed)
+                            colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(44.dp)
                         ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null)
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text(stringResource(R.string.retry))
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.retry),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -178,11 +186,18 @@ fun HomeScreen(
                             Button(
                                 onClick = { viewModel.loadData() },
                                 colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                shape = RoundedCornerShape(6.dp)
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(44.dp)
                             ) {
-                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.retry), fontSize = 12.sp)
+                                Text(
+                                    text = stringResource(R.string.retry),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }

@@ -119,17 +119,25 @@ private fun DownloadRow(
             Text(downloadStatusText(item), color = TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (item.isActive || item.status == DownloadStatus.PAUSED) {
                 Spacer(modifier = Modifier.height(6.dp))
-                LinearProgressIndicator(progress = { item.progressPercent / 100f }, color = IdlixRed, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { item.progressPercent / 100f },
+                    color = IdlixRed,
+                    trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                )
             }
         }
-        val (icon, action) = when {
-            item.isPlayableOffline -> Icons.Default.PlayArrow to onPlay
-            item.isActive -> Icons.Default.Pause to onPause
-            item.status == DownloadStatus.FAILED -> Icons.Default.Refresh to onResume
-            else -> Icons.Default.Download to onResume
+        val (icon, contentDescRes, action) = when {
+            item.isPlayableOffline -> Triple(Icons.Default.PlayArrow, R.string.download_play_offline, onPlay)
+            item.isActive -> Triple(Icons.Default.Pause, R.string.download_pause, onPause)
+            item.status == DownloadStatus.FAILED -> Triple(Icons.Default.Refresh, R.string.download_failed_retry, onResume)
+            else -> Triple(Icons.Default.Download, R.string.download_resume, onResume)
         }
         IconButton(onClick = { action(item) }) {
-            Icon(icon, contentDescription = null, tint = TextWhite, modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = stringResource(contentDescRes), tint = TextWhite, modifier = Modifier.size(24.dp))
         }
         IconButton(onClick = { onDelete(item) }) {
             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.download_delete), tint = TextMuted)

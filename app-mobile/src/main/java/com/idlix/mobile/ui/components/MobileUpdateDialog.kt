@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.idlix.data.update.AppUpdateErrorType
@@ -78,7 +79,7 @@ fun MobileUpdateDialog(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = if (downloadingState != null) "MENGUNDUH" else stringResource(R.string.update_dialog_badge),
+                            text = if (downloadingState != null) stringResource(R.string.update_downloading_badge) else stringResource(R.string.update_dialog_badge),
                             color = TextWhite,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
@@ -87,7 +88,7 @@ fun MobileUpdateDialog(
                 }
 
                 Text(
-                    text = if (downloadingState != null) "Mengunduh Pembaruan (v$latestVersion)" else stringResource(R.string.update_dialog_title, latestVersion),
+                    text = if (downloadingState != null) stringResource(R.string.update_downloading_title, latestVersion) else stringResource(R.string.update_dialog_title, latestVersion),
                     color = TextWhite,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -98,7 +99,7 @@ fun MobileUpdateDialog(
             if (downloadingState != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Versi terbaru v$latestVersion tersedia. Pembaruan sedang diunduh secara otomatis...",
+                        text = stringResource(R.string.update_downloading_message, latestVersion),
                         color = TextMuted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
@@ -126,7 +127,7 @@ fun MobileUpdateDialog(
                         val totalMb = downloadingState.totalBytes / (1024.0 * 1024.0)
                         if (totalMb > 0) {
                             Text(
-                                text = "${String.format(Locale.US, "%.1f", downloadedMb)} MB / ${String.format(Locale.US, "%.1f", totalMb)} MB",
+                                text = stringResource(R.string.update_downloading_bytes, downloadedMb, totalMb),
                                 color = TextMuted,
                                 fontSize = 12.sp
                             )
@@ -155,17 +156,22 @@ fun MobileUpdateDialog(
                         containerColor = IdlixRed,
                         contentColor = TextWhite
                     ),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.SystemUpdateAlt,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.update_dialog_install_now),
-                        fontWeight = FontWeight.Bold
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -173,8 +179,12 @@ fun MobileUpdateDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = if (downloadingState != null) "Latar Belakang" else stringResource(R.string.update_dialog_later),
-                    color = TextMuted
+                    text = if (downloadingState != null) stringResource(R.string.update_background_btn) else stringResource(R.string.update_dialog_later),
+                    color = TextMuted,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

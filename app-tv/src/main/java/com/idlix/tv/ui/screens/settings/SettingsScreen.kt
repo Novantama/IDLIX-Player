@@ -761,7 +761,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(NetflixDarkCard, RoundedCornerShape(8.dp))
+                .background(NetflixDarkCard, RoundedCornerShape(10.dp))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -809,9 +809,9 @@ fun SettingsScreen(
                         },
                         colors = ButtonDefaults.colors(
                             containerColor = if (isSelected) NetflixRed else NetflixBlack.copy(alpha = 0.5f),
-                            focusedContainerColor = if (isSelected) NetflixRed else NetflixWhite,
+                            focusedContainerColor = NetflixWhite,
                             contentColor = if (isSelected) NetflixWhite else NetflixLightGray,
-                            focusedContentColor = if (isSelected) NetflixWhite else NetflixBlack
+                            focusedContentColor = NetflixBlack
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
                         modifier = Modifier.height(38.dp)
@@ -819,7 +819,10 @@ fun SettingsScreen(
                         Text(
                             text = label,
                             fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1151,9 +1154,9 @@ fun SettingsScreen(
                 },
                 colors = ButtonDefaults.colors(
                     containerColor = NetflixRed,
-                    focusedContainerColor = Color(0xFFE50914).copy(alpha = 0.8f),
+                    focusedContainerColor = NetflixWhite,
                     contentColor = NetflixWhite,
-                    focusedContentColor = NetflixWhite
+                    focusedContentColor = NetflixBlack
                 ),
                 shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
                 modifier = Modifier.height(46.dp)
