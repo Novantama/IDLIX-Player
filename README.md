@@ -15,7 +15,7 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.17-e50914?style=for-the-badge&logo=github" alt="Latest Release v1.0.17" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.18-e50914?style=for-the-badge&logo=github" alt="Latest Release v1.0.18" /></a>
   <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-TV%20%7C%20Mobile%20%7C%20Web-00c853?style=for-the-badge&logo=android" alt="Platforms" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin Compose" /></a>
   <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Gateway-Fastify%20TS-ff6d00?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
@@ -26,9 +26,9 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.17/IDLIX-TV-Modified.Auto-Detect.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v1.0.17_(21,2_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-TV-Modified.Auto-Detect.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v1.0.18_(21,2_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
   &nbsp;
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.17/IDLIX-Mobile-Modified.Auto-Detect.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v1.0.17_(22,4_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-Mobile-Modified.Auto-Detect.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v1.0.18_(22,4_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
 </p>
 
 <p>
@@ -75,8 +75,8 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 | Platform | Versi | File Installer | Ukuran | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| **Android TV / Google TV** | **v1.0.17** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.17/IDLIX-TV-Modified.Auto-Detect.apk) | 21,2 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.17-success) |
-| **Android Mobile (HP / Tablet)** | **v1.0.17** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.17/IDLIX-Mobile-Modified.Auto-Detect.apk) | 22,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.17-success) |
+| **Android TV / Google TV** | **v1.0.18** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-TV-Modified.Auto-Detect.apk) | 21,2 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.18-success) |
+| **Android Mobile (HP / Tablet)** | **v1.0.18** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-Mobile-Modified.Auto-Detect.apk) | 22,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.18-success) |
 | **Backend API & Web Player** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Sudah terpasang versi lama?** Buka **Pengaturan → Cek Update** langsung dari TV atau HP — manifest versi dan tautan unduhan dibaca otomatis dari [`releases.ini`](releases.ini).
@@ -109,14 +109,21 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 ## Yang Baru
 
-### **v1.0.17** — Perapian UI Mobile (Search Bar & Kartu Subtitle)
-- **Kolom Search 1 Baris (Mobile)** — Placeholder tidak lagi turun menjadi 2 baris (`maxLines = 1`, `softWrap = false`, ellipsis) dan ruang ikon hapus di kanan tidak dicadangkan saat kolom kosong.
-- **Kartu Subtitle 1 Baris (Mobile)** — Tata letak ikon `CC`, label **Subtitles**, pill bahasa aktif, dan tombol **Ganti →** dibuat rata satu baris dengan tinggi & jarak seragam.
-- **Fix Format Pesan Tes API Key SubDL** — Memperbaiki format string `%1$d` dan `%1$s` di resource bahasa Mobile agar tombol **Tes Key** tidak crash.
-- **Android TV** — Sinkronisasi versi ke `v1.0.17` (`versionCode = 18`) dan peningkatan stabilitas.
+### **v1.0.18** — Perapian Laci Subtitle Mobile
+- **Tab 1 Baris (Trek & Tampilan)** — Label tab diringkas (`subtitle_tracks_tab` / `subtitle_appearance_tab`) dengan `maxLines = 1`, `softWrap = false`, dan ellipsis agar tidak tumpuk 2 baris.
+- **Kartu Bahasa Indonesia Tanpa Terpotong** — Label diseragamkan menjadi **Indonesia** dengan jarak baris rapat (`16.sp` / `14.sp`).
+- **Badge & Daftar Subtitle Lebih Rapi** — Padding badge `ID`/`EN` diperbaiki, jarak baris diperketat, chip filter dikunci 1 baris, dan header SubDL diberi `weight(1f)`.
+- **Aman dari Navigation Bar Bawah** — Ditambahkan `navigationBarsPadding()` dan `contentPadding` bawah pada `LazyColumn` subtitle.
+- **Android TV** — Sinkronisasi versi ke `v1.0.18` (`versionCode = 19`) dan peningkatan stabilitas.
 
 <details>
-<summary><strong>Riwayat rilis sebelumnya (v1.0.11 – v1.0.16)</strong></summary>
+<summary><strong>Riwayat rilis sebelumnya (v1.0.11 – v1.0.17)</strong></summary>
+
+- **v1.0.17 — Perapian UI Mobile (Search Bar & Kartu Subtitle)**:
+  - **Kolom Search 1 Baris (Mobile)** — Placeholder tidak lagi turun menjadi 2 baris (`maxLines = 1`, `softWrap = false`, ellipsis) dan ruang ikon hapus di kanan tidak dicadangkan saat kolom kosong.
+  - **Kartu Subtitle 1 Baris (Mobile)** — Tata letak ikon `CC`, label **Subtitles**, pill bahasa aktif, dan tombol **Ganti →** dibuat rata satu baris dengan tinggi & jarak seragam.
+  - **Fix Format Pesan Tes API Key SubDL** — Memperbaiki format string `%1$d` dan `%1$s` di resource bahasa Mobile agar tombol **Tes Key** tidak crash.
+  - **Android TV** — Sinkronisasi versi ke `v1.0.17` (`versionCode = 18`) dan peningkatan stabilitas.
 
 - **v1.0.16 — Upstream `z4`, Akun & Sesi Perangkat, Turnstile Native, dan SubDL BYOK**
 - **Upstream `z4.idlixku.com` & Pesan Limit Informatif** — Migrasi default ke `z4.idlixku.com`, tambahan `buildRedeemCandidateUrls()` untuk fallback redeem HLS, serta pesan error Bahasa Indonesia untuk batas tontonan (`guest`, `network`, `account_daily`).
@@ -270,7 +277,7 @@ File disimpan di penyimpanan internal aplikasi (<code>filesDir/offline_downloads
 <p>
 1. Pastikan server backend sedang aktif (<code>1-JALANKAN-SERVER.bat</code> / <code>./run-server.sh</code> / Docker).<br>
 2. Cek konfigurasi <code>.env</code> di server (default upstream: <code>https://z4.idlixku.com</code>).<br>
-3. Pastikan aplikasi TV/HP sudah diperbarui ke <strong>v1.0.17</strong>.<br>
+3. Pastikan aplikasi TV/HP sudah diperbarui ke <strong>v1.0.18</strong>.<br>
 4. Jika muncul kendala blokir ISP, ubah provider <strong>DNS-over-HTTPS</strong> di Pengaturan ke Cloudflare atau AdGuard.
 </p>
 </details>

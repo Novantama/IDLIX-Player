@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -213,8 +215,9 @@ fun SubtitleModalBottomSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp)
-                            .padding(bottom = 16.dp)
+                            .padding(bottom = 12.dp)
                     ) {
                         // Header with Title / Drag Handle & Close Button
                         Row(
@@ -285,7 +288,15 @@ fun SubtitleModalBottomSheet(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.ClosedCaption, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.audio_and_subtitles), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = stringResource(R.string.subtitle_tracks_tab),
+                                fontSize = 13.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     },
                     selectedContentColor = IdlixRed,
@@ -299,7 +310,15 @@ fun SubtitleModalBottomSheet(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.player_appearance_header), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = stringResource(R.string.subtitle_appearance_tab),
+                                fontSize = 13.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     },
                     selectedContentColor = IdlixRed,
@@ -447,16 +466,18 @@ fun SubtitleModalBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = stringResource(R.string.audio_and_subtitles),
                                 fontSize = 14.sp,
+                                lineHeight = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextWhite
                             )
                             Text(
                                 text = if (isSubtitleEnabled) stringResource(R.string.subtitle_on) else stringResource(R.string.subtitle_off),
                                 fontSize = 12.sp,
+                                lineHeight = 15.sp,
                                 color = if (isSubtitleEnabled) IdlixRed else TextMuted
                             )
                         }
@@ -481,6 +502,7 @@ fun SubtitleModalBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
+                        contentPadding = PaddingValues(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         // 1. Primary Language Selection Section (Pilihan Bahasa Utama)
@@ -503,7 +525,7 @@ fun SubtitleModalBottomSheet(
                                 // Indonesian Option Button
                                 LanguageCardButton(
                                     flag = "🇮🇩",
-                                    languageName = stringResource(R.string.indonesian_subtitle),
+                                    languageName = "Indonesia",
                                     description = if (isIndoSelected) stringResource(R.string.active_now) else stringResource(R.string.click_to_select),
                                     isSelected = isIndoSelected,
                                     modifier = Modifier.weight(1f),
@@ -551,7 +573,15 @@ fun SubtitleModalBottomSheet(
                                 FilterChip(
                                     selected = selectedLangFilter == "ALL",
                                     onClick = { selectedLangFilter = "ALL" },
-                                    label = { Text("${stringResource(R.string.subtitle_lang_all)} (${availableSubtitles.size + subdlSubtitles.size})", fontSize = 12.sp) },
+                                    label = {
+                                        Text(
+                                            text = "${stringResource(R.string.subtitle_lang_all)} (${availableSubtitles.size + subdlSubtitles.size})",
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = IdlixRed,
                                         selectedLabelColor = Color.White,
@@ -563,7 +593,15 @@ fun SubtitleModalBottomSheet(
                                 FilterChip(
                                     selected = selectedLangFilter == "ID",
                                     onClick = { selectedLangFilter = "ID" },
-                                    label = { Text("🇮🇩 Indonesia ($idSubCount)", fontSize = 12.sp) },
+                                    label = {
+                                        Text(
+                                            text = "🇮🇩 Indonesia ($idSubCount)",
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = IdlixRed,
                                         selectedLabelColor = Color.White,
@@ -575,7 +613,15 @@ fun SubtitleModalBottomSheet(
                                 FilterChip(
                                     selected = selectedLangFilter == "EN",
                                     onClick = { selectedLangFilter = "EN" },
-                                    label = { Text("🇬🇧 English ($enSubCount)", fontSize = 12.sp) },
+                                    label = {
+                                        Text(
+                                            text = "🇬🇧 English ($enSubCount)",
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = Color(0xFF2196F3),
                                         selectedLabelColor = Color.White,
@@ -641,10 +687,14 @@ fun SubtitleModalBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                                     Text(
                                         text = stringResource(R.string.subdl_subtitles_header),
                                         fontSize = 12.sp,
+                                        lineHeight = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = TextSecondary
                                     )
@@ -652,6 +702,7 @@ fun SubtitleModalBottomSheet(
                                         Text(
                                             text = "Query: ${subdlActiveQuery.filmName}${if (subdlActiveQuery.year != null) " (${subdlActiveQuery.year})" else ""}",
                                             fontSize = 11.sp,
+                                            lineHeight = 14.sp,
                                             color = TextDim,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1074,32 +1125,37 @@ private fun SubtitleOptionItem(
                 Box(
                     modifier = Modifier
                         .background(badgeBg, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = badge.uppercase(),
                         color = Color.White,
                         fontSize = 10.sp,
+                        lineHeight = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = title,
                     fontSize = 13.sp,
+                    lineHeight = 17.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (isSelected) TextWhite else TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         color = TextMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1163,13 +1219,17 @@ private fun LanguageCardButton(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f, fill = false)
             ) {
-                Text(text = flag, fontSize = 16.sp)
-                Spacer(modifier = Modifier.width(6.dp))
-                Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(text = flag, fontSize = 18.sp, lineHeight = 20.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = languageName,
                         color = TextWhite,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1177,7 +1237,8 @@ private fun LanguageCardButton(
                     Text(
                         text = description,
                         color = if (isSelected) IdlixRed else TextDim,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
