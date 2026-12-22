@@ -13,22 +13,17 @@ By running this backend service, the Android apps run 100% native Kotlin with mi
 
 ## Cara Menjalankan di VPS (Rekomendasi Docker)
 
-1. Clone repo atau upload folder `Backend API` ke VPS Anda:
-   ```bash
-   cd "Backend API"
-   ```
-
-2. Bangun dan jalankan kontainer:
+1. Clone repo ke VPS Anda lalu jalankan dari folder root repository (tempat `docker-compose.yml` berada):
    ```bash
    docker compose up -d --build
    ```
 
-3. Cek log apakah service sudah aktif:
+2. Cek log apakah service sudah aktif:
    ```bash
    docker compose logs -f
    ```
 
-4. Uji endpoint:
+3. Uji endpoint:
    ```bash
    curl http://localhost:5376/health
    curl "http://localhost:5376/api/movies?page=1&limit=5"

@@ -274,7 +274,7 @@ IDLIX-Player/
 cd "Backend API" && npm run build
 ```
 
-> **Penandatanganan Release Lokal:** Gradle membaca `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword` dari `local.properties` (atau env var `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` di CI). Jika tidak dikonfigurasi, build Release lokal otomatis fallback ke `signing/debug.keystore` agar tetap menghasilkan APK yang siap dipasang.
+> **Penandatanganan Release Lokal:** Gradle membaca `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword` dari `local.properties` (atau env var `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` di CI). Jika tidak dikonfigurasi, build Release lokal otomatis fallback ke debug keystore default Android agar tetap menghasilkan APK yang siap dipasang.
 
 Setiap push ke branch `main` otomatis menjalankan unit test dan build Release APK melalui CI di [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) menggunakan Ubuntu & JDK 21 Temurin.
 

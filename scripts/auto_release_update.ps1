@@ -99,6 +99,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[✓] Kompilasi lokal berhasil! Menyalin file APK..." -ForegroundColor Green
 $mobileApkName = "Idlix-Mobile-v$MobileVersion.apk"
 $tvApkName = "Idlix-TV-v$TvVersion.apk"
+New-Item -ItemType Directory -Force -Path "APK_Installers\Mobile_HP", "APK_Installers\Android_TV" | Out-Null
 Copy-Item "app-mobile\build\outputs\apk\release\app-mobile-release.apk" "APK_Installers\Mobile_HP\$mobileApkName" -Force
 Copy-Item "app-tv\build\outputs\apk\release\app-tv-release.apk" "APK_Installers\Android_TV\$tvApkName" -Force
 

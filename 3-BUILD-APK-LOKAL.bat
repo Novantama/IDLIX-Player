@@ -25,6 +25,8 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo.
 echo Menyalin file APK ke folder APK_Installers...
+if not exist "%~dp0APK_Installers\Mobile_HP" mkdir "%~dp0APK_Installers\Mobile_HP"
+if not exist "%~dp0APK_Installers\Android_TV" mkdir "%~dp0APK_Installers\Android_TV"
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "[regex]::Match((Get-Content '%~dp0app-mobile\build.gradle.kts' -Raw), 'versionName\s*=\s*\"([^\"]+)\"').Groups[1].Value"`) do set "MOBILE_VER=%%V"
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "[regex]::Match((Get-Content '%~dp0app-tv\build.gradle.kts' -Raw), 'versionName\s*=\s*\"([^\"]+)\"').Groups[1].Value"`) do set "TV_VER=%%V"
 if "%MOBILE_VER%"=="" set "MOBILE_VER=1.0.18"

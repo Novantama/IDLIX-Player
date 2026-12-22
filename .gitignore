@@ -4,7 +4,6 @@
 local.properties
 *.jks
 *.keystore
-!signing/debug.keystore
 *.p12
 *.pem
 *.key
@@ -31,6 +30,7 @@ classes/
 *.apk
 *.ap_
 *.aab
+APK_Installers/
 
 # Proguard / R8 Output
 proguard/
