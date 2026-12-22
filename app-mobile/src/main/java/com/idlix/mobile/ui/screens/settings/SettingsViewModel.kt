@@ -70,8 +70,13 @@ class SettingsViewModel(
     }
 
     fun resetBackendUrl() {
-        val defaultUrl = ApiClient.getDefaultUrl()
-        _uiState.value = _uiState.value.copy(backendUrl = defaultUrl, backendTestResult = null)
+        ApiClient.resetToDefaultUpstream()
+        val defaultUrl = ApiClient.getBaseUrl()
+        _uiState.value = _uiState.value.copy(
+            activeBackendUrl = defaultUrl,
+            backendUrl = defaultUrl,
+            backendTestResult = null
+        )
     }
 
     fun resetSubdlKey() {
@@ -161,18 +166,23 @@ class SettingsViewModel(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isTestingBackend = true,
-                backendTestResult = "Mencari server IDLIX di jaringan lokal...",
+                backendTestResult = "Mencari server lokal atau mirror IDLIX aktif...",
                 isBackendTestSuccess = true
             )
             val result = ApiClient.autoDetectServer()
             result.fold(
                 onSuccess = { detectedUrl ->
-                    ApiClient.setBaseUrl(detectedUrl)
+                    if (ApiClient.isLocalBackendUrl(detectedUrl)) {
+                        ApiClient.setBaseUrl(detectedUrl)
+                    } else {
+                        ApiClient.setAutoDetectedUpstreamUrl(detectedUrl)
+                    }
+                    val activeUrl = ApiClient.getBaseUrl()
                     _uiState.value = _uiState.value.copy(
                         isTestingBackend = false,
-                        backendUrl = detectedUrl,
-                        activeBackendUrl = detectedUrl,
-                        backendTestResult = "Server ditemukan & disimpan: $detectedUrl",
+                        backendUrl = activeUrl,
+                        activeBackendUrl = activeUrl,
+                        backendTestResult = "Server ditemukan & disimpan: $activeUrl",
                         isBackendTestSuccess = true
                     )
                 },

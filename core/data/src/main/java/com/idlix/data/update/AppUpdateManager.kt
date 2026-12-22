@@ -132,7 +132,7 @@ object AppUpdateManager {
             // 3. Cek local backend server jika terhubung di jaringan Wi-Fi
             val currentBase = ApiClient.getBaseUrl().trimEnd('/')
             if (currentBase.isNotBlank() &&
-                !currentBase.contains("idlixku.com", ignoreCase = true) &&
+                ApiClient.isLocalBackendUrl(currentBase) &&
                 !currentBase.contains("localhost", ignoreCase = true)
             ) {
                 candidateEndpoints.add("$currentBase/api/update/releases.ini?ts=$timestamp")
@@ -157,6 +157,7 @@ object AppUpdateManager {
                             val body = response.body?.string().orEmpty()
                             if (body.isNotBlank() && (body.contains("[TV]", ignoreCase = true) || body.contains("[Mobile]", ignoreCase = true))) {
                                 iniContent = body
+                                ApiClient.upstreamResolver.ingestRemoteIni(body)
                                 return@use
                             }
                         } else {
@@ -277,7 +278,7 @@ object AppUpdateManager {
                     // Fallback to local server APK stream if GitHub download fails or repo is private
                     val localBase = ApiClient.getBaseUrl().trimEnd('/')
                     if (localBase.isNotBlank() &&
-                        !localBase.contains("idlixku.com", ignoreCase = true) &&
+                        ApiClient.isLocalBackendUrl(localBase) &&
                         !localBase.contains("localhost", ignoreCase = true)
                     ) {
                         val plat = if (platform == AppPlatform.TV) "tv" else "mobile"

@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.text.TextRenderer
+import com.idlix.data.api.ApiClient
 import com.idlix.data.model.SubtitleTrack
 import java.util.ArrayList
 
@@ -83,8 +84,8 @@ class QueryPreservingDataSourceFactory(
 object MediaSourceHelper {
 
     const val CDN_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-    const val CDN_ORIGIN = "https://z2.idlixku.com"
-    const val CDN_REFERER = "$CDN_ORIGIN/"
+    val CDN_ORIGIN: String get() = ApiClient.getUpstreamOrigin()
+    val CDN_REFERER: String get() = "$CDN_ORIGIN/"
 
     fun createHttpDataSourceFactory(tokenQuery: String): DataSource.Factory {
         val baseHttp = DefaultHttpDataSource.Factory()

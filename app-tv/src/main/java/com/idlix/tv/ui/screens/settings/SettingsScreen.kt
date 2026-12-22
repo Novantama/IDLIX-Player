@@ -179,18 +179,23 @@ fun SettingsScreen(
     fun runAutoDetectBackend() {
         scope.launch {
             isTestingBackend = true
-            backendTestStatus = "Mencari server IDLIX di jaringan lokal..."
+            backendTestStatus = "Mencari server lokal atau mirror IDLIX aktif..."
             saveMessage = null
 
             val result = ApiClient.autoDetectServer()
             isTestingBackend = false
             result.fold(
                 onSuccess = { detectedUrl ->
-                    inputUrl = detectedUrl
-                    ApiClient.setBaseUrl(detectedUrl)
-                    currentActiveUrl = ApiClient.getBaseUrl()
+                    if (ApiClient.isLocalBackendUrl(detectedUrl)) {
+                        ApiClient.setBaseUrl(detectedUrl)
+                    } else {
+                        ApiClient.setAutoDetectedUpstreamUrl(detectedUrl)
+                    }
+                    val activeUrl = ApiClient.getBaseUrl()
+                    inputUrl = activeUrl
+                    currentActiveUrl = activeUrl
                     isBackendTestSuccess = true
-                    backendTestStatus = "Server ditemukan & disimpan: $detectedUrl"
+                    backendTestStatus = "Server ditemukan & disimpan: $activeUrl"
                 },
                 onFailure = { err ->
                     isBackendTestSuccess = false

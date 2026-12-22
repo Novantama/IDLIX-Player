@@ -72,5 +72,41 @@ class ReleaseIniParserTest {
         assertFalse(ReleaseIniParser.isUpdateRequired("1.0.6", "1.0.5"))
         assertFalse(ReleaseIniParser.isUpdateRequired("2.0.0", "1.0.5"))
     }
+
+    @Test
+    fun `parseUpstream extracts primary and deduplicated mirrors`() {
+        val ini = "\uFEFF" + """
+            # Config
+            [TV]
+            Version=2.0.0
+            Link=https://example.com/tv.apk
+
+            [Upstream]
+            Primary = "https://z4.idlixku.com/"
+            Mirrors = https://z3.idlixku.com, z4.idlixku.com; https://x9.newmirror.org/
+        """.trimIndent()
+
+        val upstream = ReleaseIniParser.parseUpstream(ini)
+        assertNotNull(upstream)
+        assertEquals("https://z4.idlixku.com", upstream?.primary)
+        assertEquals(
+            listOf(
+                "https://z4.idlixku.com",
+                "https://z3.idlixku.com",
+                "https://x9.newmirror.org"
+            ),
+            upstream?.mirrors
+        )
+
+        // Existing TV section remains unaffected
+        val tv = ReleaseIniParser.parse(ini, AppPlatform.TV)
+        assertEquals("2.0.0", tv?.version)
+    }
+
+    @Test
+    fun `parseUpstream returns null when section is missing or empty`() {
+        assertNull(ReleaseIniParser.parseUpstream(sampleIni))
+        assertNull(ReleaseIniParser.parseUpstream("[Upstream]\n# empty\n"))
+    }
 }
 

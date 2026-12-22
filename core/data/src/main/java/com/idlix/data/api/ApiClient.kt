@@ -7,9 +7,12 @@ import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.PersistentCookieJar
 import com.idlix.data.model.ApiErrorResponse
 import com.idlix.data.model.MovieListResponse
+import com.idlix.data.repository.IdlixRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,11 +52,15 @@ import kotlin.coroutines.resume
 object ApiClient {
 
     private const val PREF_KEY_SERVER_URL = "custom_backend_url"
+    private const val PREF_KEY_CUSTOM_SERVER_LOCKED = "custom_server_locked"
+    private const val PREF_KEY_LAST_UPSTREAM_ORIGIN = "last_known_upstream_origin"
+    private const val PREF_KEY_CACHED_UPSTREAM_MIRRORS = "cached_upstream_mirrors"
     private const val PREF_KEY_DEVICE_ID = "device_session_id"
     private const val PREF_KEY_REFRESH_RECOVERY = "auth_refresh_recovery"
     private const val CLIENT_VERSION_HEADER_VALUE = "1.9.0"
     private const val DEFAULT_URL = BuildConfig.BACKEND_API_URL
     private const val FALLBACK_ORIGIN = "https://z4.idlixku.com"
+    private val warmupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val cookieJar = PersistentCookieJar()
     private val refreshLock = Any()
@@ -79,6 +86,9 @@ object ApiClient {
         }
         cookieJar.init(appContext)
         AuthSessionStore.init(appContext)
+        if (isAutoUpstreamMode()) {
+            upstreamResolver.warmUpRemoteConfigAsync(warmupScope)
+        }
     }
 
     fun getDeviceId(): String {
@@ -181,18 +191,167 @@ object ApiClient {
         return url
     }
 
+    private fun isCustomServerLocked(): Boolean {
+        return try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            prefs?.getBoolean(PREF_KEY_CUSTOM_SERVER_LOCKED, false) ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isKnownOrIdlixUpstream(host: String): Boolean {
+        val lower = host.lowercase()
+        if (lower.contains("idlix")) return true
+        val defaultHost = getDefaultUrl().toHttpUrlOrNull()?.host?.lowercase()
+        if (defaultHost != null && lower == defaultHost) return true
+        return readCachedUpstreamMirrors().any { mirror ->
+            mirror.toHttpUrlOrNull()?.host?.equals(lower, ignoreCase = true) == true
+        }
+    }
+
+    private fun readCachedUpstreamMirrors(): List<String> {
+        return try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            val raw = prefs?.getString(PREF_KEY_CACHED_UPSTREAM_MIRRORS, null).orEmpty()
+            raw.split(',').mapNotNull { UpstreamResolver.normalizeOrigin(it) }.distinct()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveCachedUpstreamMirrors(mirrors: List<String>) {
+        try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            prefs?.edit()?.putString(PREF_KEY_CACHED_UPSTREAM_MIRRORS, mirrors.joinToString(","))?.apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun saveLastKnownUpstreamOrigin(origin: String) {
+        val normalized = UpstreamResolver.normalizeOrigin(origin) ?: return
+        try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            prefs?.edit()?.putString(PREF_KEY_LAST_UPSTREAM_ORIGIN, normalized)?.apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun getLastKnownUpstreamOrigin(): String? {
+        return try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            prefs?.getString(PREF_KEY_LAST_UPSTREAM_ORIGIN, null)?.let { UpstreamResolver.normalizeOrigin(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun isLocalBackendUrl(rawUrl: String): Boolean {
+        val httpUrl = normalizeValidUrl(rawUrl)?.toHttpUrlOrNull() ?: return false
+        if (UpstreamResolver.isLocalOrPrivateHost(httpUrl.host) || httpUrl.port == 5376) {
+            return true
+        }
+        val currentNormalized = getBaseUrl()
+        val candidateNormalized = normalizeValidUrl(rawUrl)
+        return isCustomServerLocked() && candidateNormalized != null && candidateNormalized.equals(currentNormalized, ignoreCase = true)
+    }
+
+    fun isAutoUpstreamMode(): Boolean {
+        if (isCustomServerLocked()) return false
+        val httpUrl = getBaseUrl().toHttpUrlOrNull() ?: return true
+        return !UpstreamResolver.isLocalOrPrivateHost(httpUrl.host) && httpUrl.port != 5376
+    }
+
+    fun getUpstreamOrigin(): String {
+        val httpUrl = getBaseUrl().toHttpUrlOrNull()
+        if (httpUrl != null &&
+            !UpstreamResolver.isLocalOrPrivateHost(httpUrl.host) &&
+            httpUrl.port != 5376 &&
+            !UpstreamResolver.isBlockedHost(httpUrl.host)
+        ) {
+            return UpstreamResolver.originOf(httpUrl)
+        }
+        return getLastKnownUpstreamOrigin() ?: FALLBACK_ORIGIN
+    }
+
     fun setBaseUrl(newUrl: String) {
+        setBaseUrl(newUrl, userInitiated = true)
+    }
+
+    fun setBaseUrl(newUrl: String, userInitiated: Boolean) {
         val formatted = normalizeValidUrl(newUrl) ?: return
+        val httpUrl = formatted.toHttpUrlOrNull()
+        val shouldLock = if (userInitiated && httpUrl != null) {
+            UpstreamResolver.isLocalOrPrivateHost(httpUrl.host) ||
+                httpUrl.port == 5376 ||
+                !isKnownOrIdlixUpstream(httpUrl.host)
+        } else {
+            false
+        }
+
         currentBaseUrl = formatted
         try {
             val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
-            prefs?.edit()?.putString(PREF_KEY_SERVER_URL, formatted)?.apply()
+            prefs?.edit()
+                ?.putString(PREF_KEY_SERVER_URL, formatted)
+                ?.putBoolean(PREF_KEY_CUSTOM_SERVER_LOCKED, shouldLock)
+                ?.apply()
+        } catch (_: Exception) {}
+
+        if (httpUrl != null &&
+            !shouldLock &&
+            !UpstreamResolver.isLocalOrPrivateHost(httpUrl.host) &&
+            httpUrl.port != 5376 &&
+            !UpstreamResolver.isBlockedHost(httpUrl.host)
+        ) {
+            saveLastKnownUpstreamOrigin(UpstreamResolver.originOf(httpUrl))
+        }
+
+        synchronized(this) {
+            _idlixApi = null
+            _majorplayApi = null
+        }
+    }
+
+    fun setAutoDetectedUpstreamUrl(newUrl: String) {
+        val formatted = normalizeValidUrl(newUrl) ?: return
+        val httpUrl = formatted.toHttpUrlOrNull() ?: return
+        if (UpstreamResolver.isLocalOrPrivateHost(httpUrl.host) || UpstreamResolver.isBlockedHost(httpUrl.host)) {
+            return
+        }
+        val origin = UpstreamResolver.originOf(httpUrl)
+        currentBaseUrl = formatted
+        try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            prefs?.edit()
+                ?.putString(PREF_KEY_SERVER_URL, formatted)
+                ?.putString(PREF_KEY_LAST_UPSTREAM_ORIGIN, origin)
+                ?.putBoolean(PREF_KEY_CUSTOM_SERVER_LOCKED, false)
+                ?.apply()
         } catch (_: Exception) {}
 
         synchronized(this) {
             _idlixApi = null
             _majorplayApi = null
         }
+        try {
+            IdlixRepository.clearPlaybackCache()
+        } catch (_: Exception) {}
+    }
+
+    fun resetToDefaultUpstream() {
+        try {
+            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
+            prefs?.edit()?.putBoolean(PREF_KEY_CUSTOM_SERVER_LOCKED, false)?.apply()
+        } catch (_: Exception) {}
+        setBaseUrl(getDefaultUrl(), userInitiated = false)
+    }
+
+    internal fun promoteResolvedUpstream(finalUrl: okhttp3.HttpUrl) {
+        if (!isAutoUpstreamMode()) return
+        if (UpstreamResolver.isLocalOrPrivateHost(finalUrl.host) || UpstreamResolver.isBlockedHost(finalUrl.host)) return
+        val currentHost = getBaseUrl().toHttpUrlOrNull()?.host
+        if (currentHost != null && currentHost.equals(finalUrl.host, ignoreCase = true)) return
+        val resolvedOrigin = UpstreamResolver.originOf(finalUrl)
+        setAutoDetectedUpstreamUrl("$resolvedOrigin/")
     }
 
     suspend fun testBackendConnection(targetUrl: String): Result<String> = withContext(Dispatchers.IO) {
@@ -315,7 +474,7 @@ object ApiClient {
             }
 
             val timerJob = launch {
-                delay(3500)
+                delay(2500)
                 if (!foundUrl.isCompleted) {
                     foundUrl.complete(null)
                 }
@@ -326,9 +485,16 @@ object ApiClient {
             timerJob.cancel()
 
             if (resultUrl != null) {
-                Result.success(resultUrl)
+                return@coroutineScope Result.success(resultUrl)
+            }
+            val discoveredUpstream = upstreamResolver.discoverWorkingUpstream(
+                currentOrigin = getUpstreamOrigin(),
+                forceRefreshRemote = true
+            )
+            if (discoveredUpstream != null) {
+                Result.success(discoveredUpstream)
             } else {
-                Result.failure(Exception("Tidak ditemukan server IDLIX aktif pada port 5376 di jaringan lokal"))
+                Result.failure(Exception("Tidak ditemukan server lokal (:5376) maupun mirror IDLIX aktif. Periksa koneksi internet atau DNS."))
             }
         }
     }
@@ -364,7 +530,13 @@ object ApiClient {
         }
 
         // Seed persistent device session cookie (did) into CookieJar so BridgeInterceptor merges it with auth cookies
-        if (host.contains("idlix") || path.contains("/api/watch/") || path.contains("/api/playback/") || path.contains("/api/auth/")) {
+        val activeBaseHost = getBaseUrl().toHttpUrlOrNull()?.host
+        if ((activeBaseHost != null && host.equals(activeBaseHost, ignoreCase = true)) ||
+            host.contains("idlix") ||
+            path.contains("/api/watch/") ||
+            path.contains("/api/playback/") ||
+            path.contains("/api/auth/")
+        ) {
             cookieJar.ensureCookieIfMissing(originalRequest.url, "did", getDeviceId())
         }
 
@@ -578,12 +750,7 @@ object ApiClient {
 
     suspend fun testDns(provider: String = getDnsProvider()): Result<String> = withContext(Dispatchers.IO) {
         val start = System.currentTimeMillis()
-        val testHost = try {
-            val h = getBaseUrl().toHttpUrl().host
-            if (h.contains("idlix", ignoreCase = true)) h else "z4.idlixku.com"
-        } catch (_: Exception) {
-            "z4.idlixku.com"
-        }
+        val testHost = getUpstreamOrigin().toHttpUrlOrNull()?.host ?: "z4.idlixku.com"
         try {
             val addresses = when (provider.lowercase()) {
                 DNS_PROVIDER_SYSTEM -> Dns.SYSTEM.lookup(testHost)
@@ -697,11 +864,125 @@ object ApiClient {
         }
     }
 
+    private val probeHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(dynamicDns)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("User-Agent", userAgentHeader)
+                    .header("Accept", "application/json, text/plain, */*")
+                    .build()
+                chain.proceed(req)
+            }
+            .connectTimeout(3500, TimeUnit.MILLISECONDS)
+            .readTimeout(4500, TimeUnit.MILLISECONDS)
+            .callTimeout(5500, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    private suspend fun probeUpstreamOrigin(candidateOrigin: String): String? = withContext(Dispatchers.IO) {
+        val normalized = UpstreamResolver.normalizeOrigin(candidateOrigin) ?: return@withContext null
+        val probeUrl = "$normalized/api/movies?page=1&limit=1"
+        try {
+            val req = Request.Builder()
+                .url(probeUrl)
+                .get()
+                .build()
+            probeHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val finalUrl = resp.request.url
+                if (UpstreamResolver.isBlockedHost(finalUrl.host) || UpstreamResolver.isLocalOrPrivateHost(finalUrl.host)) {
+                    return@withContext null
+                }
+                if (UpstreamResolver.isHtmlContentType(resp.header("Content-Type"))) {
+                    return@withContext null
+                }
+                val body = resp.body?.string().orEmpty()
+                val parsed = try {
+                    json.decodeFromString<MovieListResponse>(body)
+                } catch (_: Exception) {
+                    null
+                }
+                if (parsed?.data?.isNotEmpty() == true) {
+                    UpstreamResolver.originOf(finalUrl)
+                } else {
+                    null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun fetchRemoteReleasesIni(): String? = withContext(Dispatchers.IO) {
+        val timestamp = System.currentTimeMillis()
+        val endpoints = listOf(
+            "https://api.github.com/repos/$GITHUB_REPO_OWNER/$GITHUB_REPO_NAME/contents/releases.ini",
+            "https://raw.githubusercontent.com/$GITHUB_REPO_OWNER/$GITHUB_REPO_NAME/main/releases.ini?nocache=$timestamp"
+        )
+        val shortClient = updateHttpClient.newBuilder()
+            .callTimeout(5, TimeUnit.SECONDS)
+            .build()
+        for (endpoint in endpoints) {
+            try {
+                val reqBuilder = Request.Builder().url(endpoint).get()
+                if (endpoint.contains("api.github.com")) {
+                    reqBuilder.header("Accept", "application/vnd.github.v3.raw")
+                }
+                shortClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val body = resp.body?.string().orEmpty()
+                        if (body.isNotBlank() &&
+                            (body.contains("[Upstream]", ignoreCase = true) ||
+                                body.contains("[TV]", ignoreCase = true) ||
+                                body.contains("[Mobile]", ignoreCase = true))
+                        ) {
+                            return@withContext body
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        null
+    }
+
+    val upstreamResolver: UpstreamResolver by lazy {
+        UpstreamResolver(
+            probeOriginFn = { candidate -> probeUpstreamOrigin(candidate) },
+            fetchRemoteIniFn = { fetchRemoteReleasesIni() },
+            defaultCandidatesProvider = {
+                buildList {
+                    UpstreamResolver.normalizeOrigin(getDefaultUrl())?.let { add(it) }
+                    addAll(UpstreamResolver.DEFAULT_UPSTREAM_CANDIDATES)
+                }.distinct()
+            },
+            readCachedMirrorsFn = { readCachedUpstreamMirrors() },
+            saveCachedMirrorsFn = { saveCachedUpstreamMirrors(it) }
+        )
+    }
+
+    private val upstreamFailoverInterceptor = UpstreamFailoverInterceptor(
+        isAutoUpstreamMode = { isAutoUpstreamMode() },
+        currentBaseHost = { getBaseUrl().toHttpUrlOrNull()?.host },
+        discoverWorkingUpstream = { excludeOrigin ->
+            upstreamResolver.discoverWorkingUpstreamBlocking(
+                currentOrigin = getUpstreamOrigin(),
+                excludeOrigin = excludeOrigin
+            )
+        },
+        onPromoteUpstream = { resolvedOrigin ->
+            setAutoDetectedUpstreamUrl(resolvedOrigin)
+        }
+    )
+
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .dns(dynamicDns)
             .cookieJar(cookieJar)
             .authenticator(tokenAuthenticator)
+            .addInterceptor(upstreamFailoverInterceptor)
             .addInterceptor(headerInterceptor)
             .addInterceptor(HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC

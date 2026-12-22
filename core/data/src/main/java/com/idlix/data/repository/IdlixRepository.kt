@@ -326,6 +326,7 @@ class IdlixRepository(
             }
 
             val resolvedOrigin = extractOriginFromPlayInfo(playInfoResp.raw().request.url)
+            ApiClient.promoteResolvedUpstream(playInfoResp.raw().request.url)
 
             // Server-synchronized countdown until gate unlocks
             val diffMs = if (playInfo.serverNow > 0 && playInfo.unlockAt > playInfo.serverNow) {

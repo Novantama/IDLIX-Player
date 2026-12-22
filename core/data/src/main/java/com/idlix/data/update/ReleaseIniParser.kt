@@ -11,7 +11,75 @@ data class ReleaseSectionInfo(
     val changelog: String? = null
 )
 
+data class UpstreamConfig(
+    val primary: String?,
+    val mirrors: List<String>
+)
+
 object ReleaseIniParser {
+
+    fun parseUpstream(iniContent: String): UpstreamConfig? {
+        val sanitized = iniContent.removePrefix("\uFEFF")
+        var currentSection: String? = null
+        var primary: String? = null
+        val mirrors = LinkedHashSet<String>()
+
+        fun normalizeUpstreamUrl(raw: String): String? {
+            val trimmed = raw.trim().removeSurrounding("\"").removeSurrounding("'").trim()
+            if (trimmed.isBlank()) return null
+            val withScheme = if (!trimmed.contains("://")) "https://$trimmed" else trimmed
+            return withScheme.trimEnd('/').takeIf { it.isNotBlank() }
+        }
+
+        for (rawLine in sanitized.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) {
+                continue
+            }
+
+            if (line.startsWith("[") && line.endsWith("]")) {
+                currentSection = line.substring(1, line.length - 1).trim()
+                continue
+            }
+
+            if (currentSection != null && currentSection.equals("Upstream", ignoreCase = true)) {
+                val eqIndex = line.indexOf('=')
+                if (eqIndex > 0) {
+                    val key = line.substring(0, eqIndex).trim()
+                    val value = line.substring(eqIndex + 1).trim()
+                        .removeSurrounding("\"")
+                        .removeSurrounding("'")
+                        .trim()
+
+                    when {
+                        key.equals("Primary", ignoreCase = true) -> {
+                            primary = normalizeUpstreamUrl(value)
+                        }
+                        key.equals("Mirrors", ignoreCase = true) -> {
+                            value.split(',', ';', ' ', '\t')
+                                .mapNotNull { normalizeUpstreamUrl(it) }
+                                .forEach { mirrors.add(it) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (primary == null && mirrors.isEmpty()) {
+            return null
+        }
+
+        val orderedMirrors = LinkedHashSet<String>()
+        if (primary != null) {
+            orderedMirrors.add(primary)
+        }
+        orderedMirrors.addAll(mirrors)
+
+        return UpstreamConfig(
+            primary = primary,
+            mirrors = orderedMirrors.toList()
+        )
+    }
 
     fun parse(iniContent: String, platform: AppPlatform): ReleaseSectionInfo? {
         val sanitized = iniContent.removePrefix("\uFEFF")

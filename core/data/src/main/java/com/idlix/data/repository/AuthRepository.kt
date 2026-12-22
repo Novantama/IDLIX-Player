@@ -2,6 +2,7 @@ package com.idlix.data.repository
 
 import com.idlix.data.api.ApiClient
 import com.idlix.data.api.IdlixApiService
+import com.idlix.data.api.UpstreamResolver
 import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.PersistentCookieJar
 import com.idlix.data.model.ApiErrorResponse
@@ -26,10 +27,9 @@ class AuthRepository(
     private val cookieJar: PersistentCookieJar = ApiClient.cookieJar,
     private val baseUrlProvider: () -> String = { ApiClient.getBaseUrl() },
     private val onBaseUrlResolved: (String) -> Unit = { resolved ->
-        val current = ApiClient.getBaseUrl().toHttpUrlOrNull()
-        // Only auto-migrate when talking directly to an idlix host; never overwrite a local Backend API URL
-        if (current != null && current.host.contains("idlix", ignoreCase = true)) {
-            ApiClient.setBaseUrl(resolved)
+        // Only auto-migrate when in auto upstream mode; never overwrite a local or custom-locked Backend API URL
+        if (ApiClient.isAutoUpstreamMode()) {
+            ApiClient.setAutoDetectedUpstreamUrl(resolved)
         }
     },
     private val onSessionChanged: () -> Unit = { IdlixRepository.clearPlaybackCache() }
@@ -46,7 +46,9 @@ class AuthRepository(
         bootstrapMutex.withLock {
             val baseHttpUrl = baseUrlProvider().toHttpUrlOrNull()
             val hasCookies = baseHttpUrl != null && cookieJar.hasAuthCookies(baseHttpUrl)
-            val isDirectIdlixHost = baseHttpUrl?.host?.contains("idlix", ignoreCase = true) == true
+            val isDirectIdlixHost = baseHttpUrl != null &&
+                !UpstreamResolver.isLocalOrPrivateHost(baseHttpUrl.host) &&
+                baseHttpUrl.port != 5376
             if (!AuthSessionStore.isAuthenticated() && !hasCookies && isDirectIdlixHost) {
                 return@withLock
             }
@@ -268,8 +270,11 @@ class AuthRepository(
 
     private fun migrateBaseUrlIfRedirected(finalUrl: okhttp3.HttpUrl): Boolean {
         val currentBase = baseUrlProvider().toHttpUrlOrNull() ?: return false
-        if (!currentBase.host.contains("idlix", ignoreCase = true) ||
-            !finalUrl.host.contains("idlix", ignoreCase = true) ||
+        if (UpstreamResolver.isLocalOrPrivateHost(currentBase.host) || currentBase.port == 5376) {
+            return false
+        }
+        if (UpstreamResolver.isLocalOrPrivateHost(finalUrl.host) ||
+            UpstreamResolver.isBlockedHost(finalUrl.host) ||
             currentBase.host.equals(finalUrl.host, ignoreCase = true)
         ) {
             return false

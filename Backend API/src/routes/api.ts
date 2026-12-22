@@ -1054,12 +1054,12 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       tv: {
         apkFound: Boolean(tvApk),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/tv`,
-        cloudDownloadUrl: ini.tv.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.0/Idlix-TV-v2.0.0.apk'
+        cloudDownloadUrl: ini.tv.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-TV-v2.0.1.apk'
       },
       mobile: {
         apkFound: Boolean(mobileApk),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/mobile`,
-        cloudDownloadUrl: ini.mobile.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.0/Idlix-Mobile-v2.0.0.apk'
+        cloudDownloadUrl: ini.mobile.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-Mobile-v2.0.1.apk'
       }
     };
   });

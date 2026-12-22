@@ -15,7 +15,7 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.0-e50914?style=for-the-badge&logo=github" alt="Latest Release v2.0.0" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.1-e50914?style=for-the-badge&logo=github" alt="Latest Release v2.0.1" /></a>
   <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-TV%20%7C%20Mobile%20%7C%20Web-00c853?style=for-the-badge&logo=android" alt="Platforms" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin Compose" /></a>
   <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Gateway-Fastify%20TS-ff6d00?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
@@ -26,9 +26,9 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.0/Idlix-TV-v2.0.0.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v2.0.0_(4,0_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-TV-v2.0.1.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v2.0.1_(4,0_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
   &nbsp;
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.0/Idlix-Mobile-v2.0.0.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v2.0.0_(4,3_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-Mobile-v2.0.1.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v2.0.1_(4,3_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
 </p>
 
 <p>
@@ -75,8 +75,8 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 | Platform | Versi | File Installer | Ukuran | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| **Android TV / Google TV** | **v2.0.0** | [`Idlix-TV-v2.0.0.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.0/Idlix-TV-v2.0.0.apk) | 4,0 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.0-success) |
-| **Android Mobile (HP / Tablet)** | **v2.0.0** | [`Idlix-Mobile-v2.0.0.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.0/Idlix-Mobile-v2.0.0.apk) | 4,3 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.0-success) |
+| **Android TV / Google TV** | **v2.0.1** | [`Idlix-TV-v2.0.1.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-TV-v2.0.1.apk) | 4,0 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.1-success) |
+| **Android Mobile (HP / Tablet)** | **v2.0.1** | [`Idlix-Mobile-v2.0.1.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-Mobile-v2.0.1.apk) | 4,3 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.1-success) |
 | **Backend API & Web Player** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Sudah terpasang versi lama?** Buka **Pengaturan → Cek Update** langsung dari TV atau HP — manifest versi dan tautan unduhan dibaca otomatis dari [`releases.ini`](releases.ini).
@@ -111,15 +111,21 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 ## Yang Baru
 
-### **v2.0.0** — Audit & Perapian GUI Menyeluruh + APK Release R8 (~4 MB)
-- **APK Release R8 (~81% Lebih Kecil)** — Android TV turun menjadi **4,0 MB** dan Mobile menjadi **4,3 MB**, ditandatangani dengan release keystore produksi (`idlix_release`) tanpa debug overhead.
-- **Detail Screen Lebih Bersih (Mobile)** — Menghapus tombol merah ganda **Play / "Sedang Diputar"** (tombol Play sudah tersedia langsung di area video). Baris tombol **Download**, **Subtitle**, **My List**, dan **Share** diseragamkan (`46.dp`, `RoundedCornerShape(8.dp)`, `13.sp SemiBold`, ikon hapus terbingkai rapi).
-- **Audit & Penyeragaman Tombol Mobile** — Seluruh tombol di **Account**, **Settings**, **Appearance**, **Color Picker**, **Position Editor**, **Home**, **Library**, **Subtitle Sheet**, **Update Dialog**, dan **Player Overlay** diseragamkan tinggi minimum `44–46.dp`, radius `8.dp`, font `12–13.sp SemiBold`, ikon `18.dp`, serta `maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis`.
-- **Perbaikan Layar Sempit (360dp) & Inset Sistem** — Memperbaiki grid 3 kolom (`Search`, `Movies`, `Series`), *spinner* paginasi lonjong, label bottom navigation, swatch Color Picker yang terpotong, serta menambahkan `navigationBarsPadding()` pada **Account**, **Settings**, **Color Picker**, dan **Playback Speed Sheet**.
-- **Perbaikan Bahasa (EN/ID) & Fokus TV** — Memperbaiki resource `values/strings.xml` yang sempat berisi Bahasa Indonesia, mengekstrak teks hardcoded ke `strings.xml`, dan memperbaiki kontras fokus D-Pad pada tombol DNS & Save All di **Android TV Settings**.
+### **v2.0.1** — Auto-Detect & Failover Mirror Upstream Otomatis
+- **Failover Otomatis Transparan (`UpstreamFailoverInterceptor`)** — Mendeteksi error jaringan, `5xx`, halaman blokir ISP (`text/html`), maupun redirect 301 `POST -> GET` lalu otomatis beralih ke mirror aktif secara *single-flight* tanpa mengganggu error `4xx` JSON (login/limit).
+- **Pencarian Mirror 2-Tahap (`UpstreamResolver`)** — Memindai paralel mirror bawaan (`z1`–`z6`, `idlixku.com`), membangkitkan *sibling domain* otomatis, dan fallback ke remote config `[Upstream]` di `releases.ini` agar perpindahan domain acak cukup diedit di GitHub tanpa update APK.
+- **Mode Self-Hosted Tetap Terlindungi & Auto-Detect Lebih Pintar** — URL LAN/VPS (`:5376`) dikunci agar tidak tertimpa failover; tombol **Auto-Detect Server** memindai LAN lalu otomatis fallback mencari mirror IDLIX aktif.
+- **Bebas Hardcoded Domain** — `AuthRepository`, `IdlixRepository`, `AppUpdateManager`, `TurnstileVerificationActivity`, serta header CDN player TV & Mobile kini dinamis mengikuti origin aktif (`ApiClient.getUpstreamOrigin()`).
 
 <details>
-<summary><strong>Riwayat rilis sebelumnya (v1.0.11 – v1.0.18)</strong></summary>
+<summary><strong>Riwayat rilis sebelumnya (v1.0.11 – v2.0.0)</strong></summary>
+
+- **v2.0.0 — Audit & Perapian GUI Menyeluruh + APK Release R8 (~4 MB)**:
+  - **APK Release R8 (~81% Lebih Kecil)** — Android TV turun menjadi **4,0 MB** dan Mobile menjadi **4,3 MB**, ditandatangani dengan release keystore produksi (`idlix_release`) tanpa debug overhead.
+  - **Detail Screen Lebih Bersih (Mobile)** — Menghapus tombol merah ganda **Play / "Sedang Diputar"** (tombol Play sudah tersedia langsung di area video). Baris tombol **Download**, **Subtitle**, **My List**, dan **Share** diseragamkan (`46.dp`, `RoundedCornerShape(8.dp)`, `13.sp SemiBold`, ikon hapus terbingkai rapi).
+  - **Audit & Penyeragaman Tombol Mobile** — Seluruh tombol di **Account**, **Settings**, **Appearance**, **Color Picker**, **Position Editor**, **Home**, **Library**, **Subtitle Sheet**, **Update Dialog**, dan **Player Overlay** diseragamkan tinggi minimum `44–46.dp`, radius `8.dp`, font `12–13.sp SemiBold`, ikon `18.dp`, serta `maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis`.
+  - **Perbaikan Layar Sempit (360dp) & Inset Sistem** — Memperbaiki grid 3 kolom (`Search`, `Movies`, `Series`), *spinner* paginasi lonjong, label bottom navigation, swatch Color Picker yang terpotong, serta menambahkan `navigationBarsPadding()` pada **Account**, **Settings**, **Color Picker**, dan **Playback Speed Sheet**.
+  - **Perbaikan Bahasa (EN/ID) & Fokus TV** — Memperbaiki resource `values/strings.xml` yang sempat berisi Bahasa Indonesia, mengekstrak teks hardcoded ke `strings.xml`, dan memperbaiki kontras fokus D-Pad pada tombol DNS & Save All di **Android TV Settings**.
 
 - **v1.0.18 — Perapian Laci Subtitle Mobile**:
   - Tab 1 baris (`Trek` & `Tampilan`) dengan `maxLines = 1`, `softWrap = false`, dan ellipsis.
