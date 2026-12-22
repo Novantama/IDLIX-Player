@@ -26,9 +26,9 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-TV-Modified.Auto-Detect.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v1.0.18_(21,2_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/Idlix-TV-v1.0.18.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v1.0.18_(21,2_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
   &nbsp;
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-Mobile-Modified.Auto-Detect.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v1.0.18_(22,4_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/Idlix-Mobile-v1.0.18.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v1.0.18_(22,4_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
 </p>
 
 <p>
@@ -75,8 +75,8 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 | Platform | Versi | File Installer | Ukuran | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| **Android TV / Google TV** | **v1.0.18** | [`IDLIX-TV-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-TV-Modified.Auto-Detect.apk) | 21,2 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.18-success) |
-| **Android Mobile (HP / Tablet)** | **v1.0.18** | [`IDLIX-Mobile-Modified.Auto-Detect.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-Mobile-Modified.Auto-Detect.apk) | 22,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.18-success) |
+| **Android TV / Google TV** | **v1.0.18** | [`Idlix-TV-v1.0.18.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/Idlix-TV-v1.0.18.apk) | 21,2 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.18-success) |
+| **Android Mobile (HP / Tablet)** | **v1.0.18** | [`Idlix-Mobile-v1.0.18.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/Idlix-Mobile-v1.0.18.apk) | 22,4 MB | ![Latest](https://img.shields.io/badge/Latest-v1.0.18-success) |
 | **Backend API & Web Player** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Sudah terpasang versi lama?** Buka **Pengaturan → Cek Update** langsung dari TV atau HP — manifest versi dan tautan unduhan dibaca otomatis dari [`releases.ini`](releases.ini).

@@ -8,7 +8,7 @@ Folder ini berisi file installer APK untuk HP Android dan Android TV.
 1. UNTUK HP ANDROID (Folder: Mobile_HP)
 ------------------------------------------------------------------------
 - Rekomendasi Utama:
-  `IDLIX-Mobile-Modified (Auto-Detect).apk`
+  `Idlix-Mobile-v1.0.18.apk`
   Fitur: Dilengkapi tombol "Auto-Detect Server" di menu Settings.
   Tinggal klik 1 tombol, otomatis mendeteksi server laptop di Wi-Fi.
 
@@ -20,7 +20,7 @@ Folder ini berisi file installer APK untuk HP Android dan Android TV.
 2. UNTUK SMART TV / ANDROID TV / TV BOX (Folder: Android_TV)
 ------------------------------------------------------------------------
 - Rekomendasi Utama:
-  `IDLIX-TV-Modified (Auto-Detect).apk`
+  `Idlix-TV-v1.0.18.apk`
   Fitur: Desain antarmuka TV remote Leanback + tombol "Auto-Detect Server"
   di menu Pengaturan TV.
 

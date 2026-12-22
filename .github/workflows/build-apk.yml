@@ -27,14 +27,24 @@ jobs:
       - name: Build Debug APKs
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      - name: Rename APKs with version
+        id: versions
+        run: |
+          MOBILE_VER=$(grep -oE 'versionName\s*=\s*"[^"]+"' app-mobile/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
+          TV_VER=$(grep -oE 'versionName\s*=\s*"[^"]+"' app-tv/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
+          echo "mobile_ver=${MOBILE_VER}" >> "$GITHUB_OUTPUT"
+          echo "tv_ver=${TV_VER}" >> "$GITHUB_OUTPUT"
+          cp app-mobile/build/outputs/apk/debug/app-mobile-debug.apk "app-mobile/build/outputs/apk/debug/Idlix-Mobile-v${MOBILE_VER}.apk"
+          cp app-tv/build/outputs/apk/debug/app-tv-debug.apk "app-tv/build/outputs/apk/debug/Idlix-TV-v${TV_VER}.apk"
+
       - name: Upload Mobile APK
         uses: actions/upload-artifact@v4
         with:
-          name: IDLIX-Mobile-Modified-APK
-          path: app-mobile/build/outputs/apk/debug/*.apk
+          name: Idlix-Mobile-v${{ steps.versions.outputs.mobile_ver }}
+          path: app-mobile/build/outputs/apk/debug/Idlix-Mobile-v${{ steps.versions.outputs.mobile_ver }}.apk
 
       - name: Upload TV APK
         uses: actions/upload-artifact@v4
         with:
-          name: IDLIX-TV-Modified-APK
-          path: app-tv/build/outputs/apk/debug/*.apk
+          name: Idlix-TV-v${{ steps.versions.outputs.tv_ver }}
+          path: app-tv/build/outputs/apk/debug/Idlix-TV-v${{ steps.versions.outputs.tv_ver }}.apk

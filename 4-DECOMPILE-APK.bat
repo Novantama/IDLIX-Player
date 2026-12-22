@@ -19,12 +19,14 @@ echo.
 set /p opt="Masukkan pilihan [1-5]: "
 
 if "%opt%"=="1" (
-    set "APK_TARGET=%~dp0APK_Installers\Mobile_HP\IDLIX-Mobile-Modified (Auto-Detect).apk"
+    set "APK_TARGET="
+    for /f "delims=" %%F in ('dir /b /o-d "%~dp0APK_Installers\Mobile_HP\*.apk" 2^>nul') do if not defined APK_TARGET set "APK_TARGET=%~dp0APK_Installers\Mobile_HP\%%F"
     set "OUT_DIR=%~dp0decompiled_mobile"
     goto do_decompile
 )
 if "%opt%"=="2" (
-    set "APK_TARGET=%~dp0APK_Installers\Android_TV\IDLIX-TV-Modified (Auto-Detect).apk"
+    set "APK_TARGET="
+    for /f "delims=" %%F in ('dir /b /o-d "%~dp0APK_Installers\Android_TV\*.apk" 2^>nul') do if not defined APK_TARGET set "APK_TARGET=%~dp0APK_Installers\Android_TV\%%F"
     set "OUT_DIR=%~dp0decompiled_tv"
     goto do_decompile
 )

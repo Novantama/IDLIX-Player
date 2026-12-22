@@ -33,17 +33,33 @@ if ([string]::IsNullOrWhiteSpace($Changelog)) {
 }
 
 # 2. Update releases.ini
-$ini = Get-Content 'releases.ini' -Raw
-if ($TvVersion -ne '') {
-    $ini = [regex]::Replace($ini, "(?m)^Version=.*?(?=\r?\nLink=.*Android_TV)", "Version=$TvVersion")
+$lines = Get-Content 'releases.ini'
+$section = ''
+$updatedLines = foreach ($line in $lines) {
+    if ($line -match '^\s*\[TV\]\s*$') {
+        $section = 'TV'
+        $line
+    } elseif ($line -match '^\s*\[Mobile\]\s*$') {
+        $section = 'Mobile'
+        $line
+    } elseif ($line -match '^\s*\[') {
+        $section = ''
+        $line
+    } elseif ($section -eq 'TV' -and $TvVersion -ne '' -and $line -match '^Version=') {
+        "Version=$TvVersion"
+    } elseif ($section -eq 'TV' -and $TvVersion -ne '' -and $line -match '^Link=') {
+        "Link=https://github.com/Novantama/IDLIX-Player/releases/download/v$TvVersion/Idlix-TV-v$TvVersion.apk"
+    } elseif ($section -eq 'Mobile' -and $MobileVersion -ne '' -and $line -match '^Version=') {
+        "Version=$MobileVersion"
+    } elseif ($section -eq 'Mobile' -and $MobileVersion -ne '' -and $line -match '^Link=') {
+        "Link=https://github.com/Novantama/IDLIX-Player/releases/download/v$MobileVersion/Idlix-Mobile-v$MobileVersion.apk"
+    } elseif ($Changelog -ne '' -and $line -match '^Changelog=') {
+        "Changelog=$Changelog"
+    } else {
+        $line
+    }
 }
-if ($MobileVersion -ne '') {
-    $ini = [regex]::Replace($ini, "(?m)^Version=.*?(?=\r?\nLink=.*Mobile_HP)", "Version=$MobileVersion")
-}
-if ($Changelog -ne '') {
-    $ini = [regex]::Replace($ini, "(?m)^Changelog=.*", "Changelog=$Changelog")
-}
-Set-Content -Path 'releases.ini' -Value $ini -NoNewline
+Set-Content -Path 'releases.ini' -Value ($updatedLines -join "`n") -NoNewline
 Write-Host "[✓] releases.ini diperbarui: Mobile v$MobileVersion, TV v$TvVersion" -ForegroundColor Green
 
 # 3. Update build.gradle.kts
@@ -81,8 +97,10 @@ if ($LASTEXITCODE -ne 0) {
 
 # 5. Move locally compiled APKs to installer folder
 Write-Host "[✓] Kompilasi lokal berhasil! Menyalin file APK..." -ForegroundColor Green
-Copy-Item "app-mobile\build\outputs\apk\debug\app-mobile-debug.apk" "APK_Installers\Mobile_HP\IDLIX-Mobile-Modified (Auto-Detect).apk" -Force
-Copy-Item "app-tv\build\outputs\apk\debug\app-tv-debug.apk" "APK_Installers\Android_TV\IDLIX-TV-Modified (Auto-Detect).apk" -Force
+$mobileApkName = "Idlix-Mobile-v$MobileVersion.apk"
+$tvApkName = "Idlix-TV-v$TvVersion.apk"
+Copy-Item "app-mobile\build\outputs\apk\debug\app-mobile-debug.apk" "APK_Installers\Mobile_HP\$mobileApkName" -Force
+Copy-Item "app-tv\build\outputs\apk\debug\app-tv-debug.apk" "APK_Installers\Android_TV\$tvApkName" -Force
 
 # 6. Commit version bump and push source code
 git add releases.ini app-mobile/build.gradle.kts app-tv/build.gradle.kts
@@ -92,8 +110,8 @@ git push origin main
 # 7. Upload APK binaries to GitHub Releases
 Write-Host "Sedang mengunggah APK ke GitHub Releases (v$MobileVersion)..." -ForegroundColor Cyan
 gh release create "v$MobileVersion" `
-    "APK_Installers\Mobile_HP\IDLIX-Mobile-Modified (Auto-Detect).apk" `
-    "APK_Installers\Android_TV\IDLIX-TV-Modified (Auto-Detect).apk" `
+    "APK_Installers\Mobile_HP\$mobileApkName" `
+    "APK_Installers\Android_TV\$tvApkName" `
     --title "IDLIX Player v$MobileVersion" `
     --notes "$Changelog" `
     --latest

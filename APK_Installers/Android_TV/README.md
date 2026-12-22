@@ -6,8 +6,8 @@ Folder ini berisi paket instalasi APK khusus perangkat layar lebar (**Android TV
 
 ### 📂 File yang Tersedia
 
-* **`IDLIX-TV-Modified (Auto-Detect).apk`** ⭐ **(Versi v1.0.7)**
-  - **Ukuran**: ~22.1 MB
+* **`Idlix-TV-v1.0.18.apk`** ⭐ **(Versi v1.0.18)**
+  - **Ukuran**: ~21.2 MB
   - **Fitur Khusus**: Dilengkapi tombol **"Auto-Detect Server"** di menu Pengaturan TV. Cukup tekan 1 tombol pada remote TV, aplikasi akan secara otomatis memindai dan menghubungkan TV ke server backend laptop Anda di jaringan Wi-Fi lokal.
   - **ExoPlayer Hardware Acceleration**: Pemutaran video HLS native 1080p dengan audio surround dan subtitle Bahasa Indonesia.
 
@@ -18,7 +18,7 @@ Folder ini berisi paket instalasi APK khusus perangkat layar lebar (**Android TV
 Pilih salah satu metode yang paling mudah bagi Anda:
 
 #### Metode 1: Menggunakan Flashdisk / USB Drive
-1. Salin file `IDLIX-TV-Modified (Auto-Detect).apk` ke dalam flashdisk.
+1. Salin file `Idlix-TV-v1.0.18.apk` ke dalam flashdisk.
 2. Colokkan flashdisk ke port USB di Android TV / TV Box Anda.
 3. Buka aplikasi File Manager di TV (seperti *File Commander* atau *AnExplorer* dari Play Store TV).
 4. Klik file APK tersebut dan pilih **Install**.
@@ -31,7 +31,7 @@ Pilih salah satu metode yang paling mudah bagi Anda:
 #### Metode 3: Menggunakan ADB (Untuk Pengembang / Pengguna Laptop)
 ```bash
 adb connect <IP_TV>:5555
-adb -s <IP_TV>:5555 install -r "IDLIX-TV-Modified (Auto-Detect).apk"
+adb -s <IP_TV>:5555 install -r "Idlix-TV-v1.0.18.apk"
 ```
 
 ---

@@ -6,8 +6,8 @@ Folder ini berisi paket instalasi APK khusus perangkat layar sentuh (**Smartphon
 
 ### 📂 File yang Tersedia
 
-* **`IDLIX-Mobile-Modified (Auto-Detect).apk`** ⭐ **(Versi v1.0.4)**
-  - **Ukuran**: ~23.1 MB
+* **`Idlix-Mobile-v1.0.18.apk`** ⭐ **(Versi v1.0.18)**
+  - **Ukuran**: ~22.4 MB
   - **Fitur Khusus**: Dilengkapi tombol **"Auto-Detect Server"** di menu Settings, pemilih bahasa subtitle langsung (Bahasa Indonesia & English) dengan filter chip, serta tombol kontrol cepat subtitle di player.
   - **Material 3 & Dual-Mode Player**: Tampilan antarmuka modern dengan transisi mulus dari pemutar inline 16:9 ke layar penuh landscape, navigasi swipe gestures, dan Picture-in-Picture (PiP).
 
@@ -15,7 +15,7 @@ Folder ini berisi paket instalasi APK khusus perangkat layar sentuh (**Smartphon
 
 ### 🛠️ Cara Instalasi ke HP Android
 
-1. Salin file `IDLIX-Mobile-Modified (Auto-Detect).apk` ke memori HP Anda (melalui kabel USB, WhatsApp Web, Telegram, Google Drive, atau download langsung dari GitHub).
+1. Salin file `Idlix-Mobile-v1.0.18.apk` ke memori HP Anda (melalui kabel USB, WhatsApp Web, Telegram, Google Drive, atau download langsung dari GitHub).
 2. Buka aplikasi **File Manager** bawaan HP Anda.
 3. Cari file APK tersebut di folder **Download** atau folder penyimpanan Anda.
 4. Ketuk file APK dan pilih **Install**.

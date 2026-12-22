@@ -937,6 +937,67 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     }
   });
 
+  const parseReleasesIni = (rootDir: string) => {
+    const iniPath = path.join(rootDir, 'releases.ini');
+    const result: {
+      iniFound: boolean;
+      tv: { version?: string; link?: string };
+      mobile: { version?: string; link?: string };
+    } = { iniFound: false, tv: {}, mobile: {} };
+
+    if (!fs.existsSync(iniPath)) return result;
+    result.iniFound = true;
+    const lines = fs.readFileSync(iniPath, 'utf-8').split(/\r?\n/);
+    let section: 'tv' | 'mobile' | null = null;
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (/^\[TV\]$/i.test(line)) {
+        section = 'tv';
+      } else if (/^\[Mobile\]$/i.test(line)) {
+        section = 'mobile';
+      } else if (line.startsWith('[')) {
+        section = null;
+      } else if (section) {
+        if (line.startsWith('Version=')) {
+          result[section].version = line.slice('Version='.length).trim();
+        } else if (line.startsWith('Link=')) {
+          result[section].link = line.slice('Link='.length).trim();
+        }
+      }
+    }
+    return result;
+  };
+
+  const resolveLocalApk = (rootDir: string, platform: 'tv' | 'mobile', version?: string) => {
+    const subDir = platform === 'tv' ? 'APK_Installers/Android_TV' : 'APK_Installers/Mobile_HP';
+    const prefix = platform === 'tv' ? 'Idlix-TV' : 'Idlix-Mobile';
+    const dirPath = path.join(rootDir, subDir);
+    if (!fs.existsSync(dirPath)) return null;
+
+    if (version) {
+      const cleanVersion = version.replace(/^v/i, '');
+      const preferredName = `${prefix}-v${cleanVersion}.apk`;
+      const preferredPath = path.join(dirPath, preferredName);
+      if (fs.existsSync(preferredPath)) {
+        return { filePath: preferredPath, fileName: preferredName };
+      }
+    }
+
+    const apkFiles = fs
+      .readdirSync(dirPath)
+      .filter((name) => name.toLowerCase().endsWith('.apk'))
+      .map((name) => {
+        const fullPath = path.join(dirPath, name);
+        return { filePath: fullPath, fileName: name, mtimeMs: fs.statSync(fullPath).mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+    if (apkFiles.length > 0) {
+      return { filePath: apkFiles[0].filePath, fileName: apkFiles[0].fileName };
+    }
+    return null;
+  };
+
   // Serve releases.ini to Android TV & Mobile
   fastify.get('/api/update/releases.ini', async (_req, reply) => {
     const rootDir = resolveProjectRoot();
@@ -954,36 +1015,34 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     const rootDir = resolveProjectRoot();
     const plat = (platform || '').toLowerCase();
 
-    let targetApkPath = '';
-    let fileName = '';
-
+    let resolvedKey: 'tv' | 'mobile';
     if (plat === 'tv' || plat === 'android_tv') {
-      targetApkPath = path.join(rootDir, 'APK_Installers/Android_TV/IDLIX-TV-Modified (Auto-Detect).apk');
-      fileName = 'IDLIX-TV-Modified (Auto-Detect).apk';
+      resolvedKey = 'tv';
     } else if (plat === 'mobile' || plat === 'mobile_hp') {
-      targetApkPath = path.join(rootDir, 'APK_Installers/Mobile_HP/IDLIX-Mobile-Modified (Auto-Detect).apk');
-      fileName = 'IDLIX-Mobile-Modified (Auto-Detect).apk';
+      resolvedKey = 'mobile';
     } else {
       return reply.status(400).send({ error: 'Invalid platform. Use "tv" or "mobile".' });
     }
 
-    if (!fs.existsSync(targetApkPath)) {
+    const ini = parseReleasesIni(rootDir);
+    const localApk = resolveLocalApk(rootDir, resolvedKey, ini[resolvedKey].version);
+    if (!localApk || !fs.existsSync(localApk.filePath)) {
       return reply.status(404).send({ error: `APK file not found for platform: ${platform}` });
     }
 
-    const stat = fs.statSync(targetApkPath);
+    const stat = fs.statSync(localApk.filePath);
     reply.header('Content-Type', 'application/vnd.android.package-archive');
-    reply.header('Content-Disposition', `attachment; filename="${fileName}"`);
+    reply.header('Content-Disposition', `attachment; filename="${localApk.fileName}"`);
     reply.header('Content-Length', stat.size);
-    return reply.send(fs.createReadStream(targetApkPath));
+    return reply.send(fs.createReadStream(localApk.filePath));
   });
 
   // Status check for auto-update configuration
   fastify.get('/api/update/status', async (req, reply) => {
     const rootDir = resolveProjectRoot();
-    const tvApkPath = path.join(rootDir, 'APK_Installers/Android_TV/IDLIX-TV-Modified (Auto-Detect).apk');
-    const mobileApkPath = path.join(rootDir, 'APK_Installers/Mobile_HP/IDLIX-Mobile-Modified (Auto-Detect).apk');
-    const iniPath = path.join(rootDir, 'releases.ini');
+    const ini = parseReleasesIni(rootDir);
+    const tvApk = resolveLocalApk(rootDir, 'tv', ini.tv.version);
+    const mobileApk = resolveLocalApk(rootDir, 'mobile', ini.mobile.version);
 
     const host = req.headers.host || 'localhost:5376';
     const protocol = req.headers['x-forwarded-proto'] || 'http';
@@ -991,16 +1050,16 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     return {
       status: 'ok',
       repository: 'https://github.com/Novantama/IDLIX-Player',
-      iniFound: fs.existsSync(iniPath),
+      iniFound: ini.iniFound,
       tv: {
-        apkFound: fs.existsSync(tvApkPath),
+        apkFound: Boolean(tvApk),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/tv`,
-        cloudDownloadUrl: 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-TV-Modified.Auto-Detect.apk'
+        cloudDownloadUrl: ini.tv.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/Idlix-TV-v1.0.18.apk'
       },
       mobile: {
-        apkFound: fs.existsSync(mobileApkPath),
+        apkFound: Boolean(mobileApk),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/mobile`,
-        cloudDownloadUrl: 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/IDLIX-Mobile-Modified.Auto-Detect.apk'
+        cloudDownloadUrl: ini.mobile.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v1.0.18/Idlix-Mobile-v1.0.18.apk'
       }
     };
   });

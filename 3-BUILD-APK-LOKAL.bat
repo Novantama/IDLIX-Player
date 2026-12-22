@@ -25,15 +25,19 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo.
 echo Menyalin file APK ke folder APK_Installers...
-copy /Y "%~dp0app-mobile\build\outputs\apk\debug\app-mobile-debug.apk" "%~dp0APK_Installers\Mobile_HP\IDLIX-Mobile-Modified (Auto-Detect).apk" >nul
-copy /Y "%~dp0app-tv\build\outputs\apk\debug\app-tv-debug.apk" "%~dp0APK_Installers\Android_TV\IDLIX-TV-Modified (Auto-Detect).apk" >nul
+for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "[regex]::Match((Get-Content '%~dp0app-mobile\build.gradle.kts' -Raw), 'versionName\s*=\s*\"([^\"]+)\"').Groups[1].Value"`) do set "MOBILE_VER=%%V"
+for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "[regex]::Match((Get-Content '%~dp0app-tv\build.gradle.kts' -Raw), 'versionName\s*=\s*\"([^\"]+)\"').Groups[1].Value"`) do set "TV_VER=%%V"
+if "%MOBILE_VER%"=="" set "MOBILE_VER=1.0.18"
+if "%TV_VER%"=="" set "TV_VER=1.0.18"
+copy /Y "%~dp0app-mobile\build\outputs\apk\debug\app-mobile-debug.apk" "%~dp0APK_Installers\Mobile_HP\Idlix-Mobile-v%MOBILE_VER%.apk" >nul
+copy /Y "%~dp0app-tv\build\outputs\apk\debug\app-tv-debug.apk" "%~dp0APK_Installers\Android_TV\Idlix-TV-v%TV_VER%.apk" >nul
 
 echo.
 echo ======================================================================
 echo [BERHASIL] Kompilasi selesai 100%% di laptop ini!
 echo.
-echo APK Mobile: APK_Installers\Mobile_HP\IDLIX-Mobile-Modified (Auto-Detect).apk
-echo APK TV    : APK_Installers\Android_TV\IDLIX-TV-Modified (Auto-Detect).apk
+echo APK Mobile: APK_Installers\Mobile_HP\Idlix-Mobile-v%MOBILE_VER%.apk
+echo APK TV    : APK_Installers\Android_TV\Idlix-TV-v%TV_VER%.apk
 echo ======================================================================
 echo.
 pause
