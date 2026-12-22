@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -451,9 +452,22 @@ fun DetailScreen(
 
                         // Quick Subtitle Info & Language Selector
                         item {
+                            val currentSubName = if (!uiState.isSubtitleEnabled) {
+                                stringResource(R.string.subtitle_off)
+                            } else {
+                                val l = uiState.selectedSubtitle?.lang?.lowercase()
+                                if (l in listOf("id", "in")) {
+                                    "🇮🇩 " + stringResource(R.string.indonesian_subtitle)
+                                } else if (l == "en") {
+                                    "🇬🇧 " + stringResource(R.string.english_subtitle)
+                                } else {
+                                    uiState.selectedSubtitle?.label ?: stringResource(R.string.subtitle_on)
+                                }
+                            }
                             Surface(
-                                color = Color.White.copy(alpha = 0.05f),
+                                color = Color.White.copy(alpha = 0.06f),
                                 shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
@@ -462,41 +476,43 @@ fun DetailScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 46.dp)
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.ClosedCaption,
-                                            contentDescription = null,
-                                            tint = if (uiState.isSubtitleEnabled) IdlixRed else TextMuted,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.subtitle_language),
-                                                color = TextWhite,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            val currentSubName = if (!uiState.isSubtitleEnabled) {
-                                                stringResource(R.string.subtitle_off)
-                                            } else {
-                                                val l = uiState.selectedSubtitle?.lang?.lowercase()
-                                                if (l in listOf("id", "in")) {
-                                                    "🇮🇩 " + stringResource(R.string.indonesian_subtitle)
-                                                } else if (l == "en") {
-                                                    "🇬🇧 " + stringResource(R.string.english_subtitle)
-                                                } else {
-                                                    uiState.selectedSubtitle?.label ?: stringResource(R.string.subtitle_on)
-                                                }
-                                            }
+                                    Icon(
+                                        imageVector = Icons.Default.ClosedCaption,
+                                        contentDescription = null,
+                                        tint = if (uiState.isSubtitleEnabled) IdlixRed else TextMuted,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.subtitles),
+                                        color = TextWhite,
+                                        fontSize = 13.sp,
+                                        lineHeight = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            color = if (uiState.isSubtitleEnabled) IdlixRed.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.08f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
                                             Text(
                                                 text = currentSubName,
                                                 color = if (uiState.isSubtitleEnabled) IdlixRed else TextMuted,
-                                                fontSize = 11.sp
+                                                fontSize = 12.sp,
+                                                lineHeight = 15.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
                                     }
@@ -504,11 +520,13 @@ fun DetailScreen(
                                         text = stringResource(R.string.change_subtitle),
                                         color = IdlixRed,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        lineHeight = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
 
                         // Actions Row (Watchlist, Share)

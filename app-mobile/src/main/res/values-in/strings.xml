@@ -312,10 +312,10 @@
     <string name="account_guest_label">Tamu</string>
     <string name="account_manage_button">Kelola Akun &amp; Sesi</string>
     <string name="account_sign_in_button">Masuk ke Akun IDLIX</string>
-    <string name="subdl_test_success">API key SubDL valid (%1\ subtitle ditemukan)</string>
+    <string name="subdl_test_success">API key SubDL valid (%1$d subtitle ditemukan)</string>
     <string name="subdl_test_quota_error">Respons tidak valid atau kuota SubDL habis</string>
-    <string name="subdl_test_http_error">Error HTTP: %1\</string>
-    <string name="subdl_test_network_error">Error jaringan: %1\</string>
+    <string name="subdl_test_http_error">Error HTTP: %1$d</string>
+    <string name="subdl_test_network_error">Error jaringan: %1$s</string>
     <string name="turnstile_title">Verifikasi Keamanan</string>
     <string name="turnstile_desc">Selesaikan pemeriksaan keamanan di bawah ini untuk memutar video.</string>
     <string name="turnstile_failed_format">Verifikasi gagal (%s). Silakan coba lagi.</string>

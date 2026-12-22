@@ -324,10 +324,10 @@
     <string name="account_guest_label">Guest</string>
     <string name="account_manage_button">Manage Account &amp; Sessions</string>
     <string name="account_sign_in_button">Sign In to IDLIX Account</string>
-    <string name="subdl_test_success">SubDL API key is valid (%1\ subtitles found)</string>
+    <string name="subdl_test_success">SubDL API key is valid (%1$d subtitles found)</string>
     <string name="subdl_test_quota_error">Invalid response or quota exceeded</string>
-    <string name="subdl_test_http_error">HTTP error: %1\</string>
-    <string name="subdl_test_network_error">Network error: %1\</string>
+    <string name="subdl_test_http_error">HTTP error: %1$d</string>
+    <string name="subdl_test_network_error">Network error: %1$s</string>
     <string name="turnstile_title">Security Verification</string>
     <string name="turnstile_desc">Complete the security check below to start playback.</string>
     <string name="turnstile_failed_format">Verification failed (%s). Please try again.</string>
