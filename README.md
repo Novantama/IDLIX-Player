@@ -10,7 +10,7 @@
 
 ### Nonton film & serial di TV, HP, dan laptop — tanpa popup iklan, tanpa kursor remote, dan jalan meski offline.
 
-Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk HP) plus **Web Player** desktop yang tersambung otomatis ke satu **Fastify Media Gateway** milik Anda sendiri.
+Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk HP) yang langsung **Plug & Play** tanpa server — plus opsi **Fastify Media Gateway & Web Player** self-hosted bagi yang ingin kontrol penuh di jaringan lokal atau VPS.
 
 <br />
 
@@ -80,6 +80,8 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 | **Backend API & Web Player** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Sudah terpasang versi lama?** Buka **Pengaturan → Cek Update** langsung dari TV atau HP — manifest versi dan tautan unduhan dibaca otomatis dari [`releases.ini`](releases.ini).
+>
+> **Catatan Rilis & Migrasi:** Mulai rilis berikutnya, seluruh APK dibangun dalam mode **Release (R8 minified)** sehingga ukuran jauh lebih kecil dan performa lebih ringan. Pengguna yang sebelumnya memakai APK lama berakhiran package `.debug` cukup melakukan *uninstall* satu kali sebelum memasang APK Release.
 
 ---
 
@@ -184,36 +186,41 @@ flowchart TD
 
 ---
 
-## Mulai Cepat (3 Langkah)
+## Mulai Cepat
 
-### 1. Jalankan Server Backend
+### Cara 1 — Plug & Play (Tanpa Server / Direkomendasikan)
 
-- **Windows**: klik dua kali [`1-JALANKAN-SERVER.bat`](1-JALANKAN-SERVER.bat).
-- **Linux / Raspberry Pi / VPS**:
-  ```bash
-  chmod +x install-linux.sh run-server.sh && ./install-linux.sh
-  ./run-server.sh
-  ```
-- **Docker (Universal)**:
-  ```bash
-  docker compose up -d
-  ```
+Tidak perlu menyalakan laptop atau menyiapkan server. APK Android TV dan Mobile sudah siap terhubung langsung ke `z4.idlixku.com` dengan **DNS-over-HTTPS (DoH)** bawaan:
 
-Setelah aktif, terminal menampilkan alamat untuk laptop dan perangkat TV/HP:
-```text
- > Akses Laptop (Local) : http://localhost:5376
- > Akses Android TV/HP  : http://192.168.1.xxx:5376
-```
-Panduan layanan 24/7 (`systemd`) dan VPS tersedia di [`docs/PANDUAN_LINUX.md`](docs/PANDUAN_LINUX.md).
+1. **Unduh & pasang APK** terbaru dari tombol di bagian atas atau tabel [Unduh & Rilis Terbaru](#unduh--rilis-terbaru).
+   - Untuk Android TV, kirim file lewat *Send Files to TV* atau flashdisk. Panduan lengkap tersedia di [`docs/PANDUAN_INSTALASI_TV.md`](docs/PANDUAN_INSTALASI_TV.md).
+2. **Buka aplikasi & langsung tonton** — katalog, subtitle, riwayat tontonan, dan login akun langsung bekerja.
 
-### 2. Pasang APK di TV atau HP
-- Unduh installer terbaru dari tombol di bagian atas atau tabel [Unduh & Rilis Terbaru](#unduh--rilis-terbaru).
-- Untuk Android TV, kirim file lewat *Send Files to TV* atau flashdisk. Langkah lengkapnya ada di [`docs/PANDUAN_INSTALASI_TV.md`](docs/PANDUAN_INSTALASI_TV.md).
+### Cara 2 — Mode Self-Hosted Gateway & Web Player (Opsional / Pro)
 
-### 3. Hubungkan dalam 1 Klik
-1. Pastikan TV/HP berada di **Wi-Fi yang sama** dengan server (atau masukkan IP/domain VPS Anda).
-2. Buka **Pengaturan → Auto-Detect Server**.
-3. Status berubah menjadi **Connected** — langsung tonton.
+Gunakan mode ini jika Anda ingin menonton lewat **Web Player desktop (`/player`)**, memantau **Live Dashboard (`/`)**, atau menjalankan proxy lokal/VPS sendiri:
+
+1. **Jalankan Server Backend**:
+   - **Windows**: klik dua kali [`1-JALANKAN-SERVER.bat`](1-JALANKAN-SERVER.bat).
+   - **Linux / Raspberry Pi / VPS**:
+     ```bash
+     chmod +x install-linux.sh run-server.sh && ./install-linux.sh
+     ./run-server.sh
+     ```
+   - **Docker (Universal)**:
+     ```bash
+     docker compose up -d
+     ```
+   Setelah aktif, terminal menampilkan alamat untuk laptop dan perangkat TV/HP:
+   ```text
+    > Akses Laptop (Local) : http://localhost:5376
+    > Akses Android TV/HP  : http://192.168.1.xxx:5376
+   ```
+   Panduan layanan 24/7 (`systemd`) dan VPS tersedia di [`docs/PANDUAN_LINUX.md`](docs/PANDUAN_LINUX.md).
+
+2. **Hubungkan dalam 1 Klik**:
+   - Pastikan TV/HP berada di **Wi-Fi yang sama** dengan server (atau masukkan IP/domain VPS Anda).
+   - Buka **Pengaturan → Auto-Detect Server** hingga status berubah menjadi **Connected**.
 
 ---
 
@@ -245,21 +252,26 @@ IDLIX-Player/
 ## Build & Test dari Source
 
 ```bash
-# Build kedua APK debug (TV & Mobile)
+# Build kedua APK Release produksi (R8 minify + shrink resources)
+./gradlew assembleRelease
+
+# Build kedua APK Debug (TV & Mobile)
 ./gradlew assembleDebug
 
 # Jalankan seluruh unit test di semua modul
 ./gradlew test
 
-# Build per modul
-./gradlew :app-tv:assembleDebug
-./gradlew :app-mobile:assembleDebug
+# Build per modul (Release)
+./gradlew :app-tv:assembleRelease
+./gradlew :app-mobile:assembleRelease
 
 # Build Backend API TypeScript
 cd "Backend API" && npm run build
 ```
 
-Setiap push ke branch `main` otomatis menjalankan build CI di [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) menggunakan Ubuntu & JDK 21 Temurin.
+> **Penandatanganan Release Lokal:** Gradle membaca `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword` dari `local.properties` (atau env var `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` di CI). Jika tidak dikonfigurasi, build Release lokal otomatis fallback ke `signing/debug.keystore` agar tetap menghasilkan APK yang siap dipasang.
+
+Setiap push ke branch `main` otomatis menjalankan unit test dan build Release APK melalui CI di [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) menggunakan Ubuntu & JDK 21 Temurin.
 
 ---
 

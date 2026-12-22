@@ -15,6 +15,13 @@
     kotlinx.serialization.KSerializer serializer();
 }
 
+# Retrofit & OkHttp
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn retrofit2.**
+-keep class retrofit2.** { *; }
+-keepattributes Exceptions
+
 # Media3 / ExoPlayer
 -keep class androidx.media3.** { *; }
 

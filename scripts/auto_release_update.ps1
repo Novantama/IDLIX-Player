@@ -88,7 +88,7 @@ Write-Host "Sedang mengompilasi APK secara LOKAL di laptop via Gradle..." -Foreg
 $env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
-& .\gradlew.bat assembleDebug
+& .\gradlew.bat assembleRelease
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[X] Gagal mengompilasi APK secara lokal!" -ForegroundColor Red
@@ -99,8 +99,8 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[✓] Kompilasi lokal berhasil! Menyalin file APK..." -ForegroundColor Green
 $mobileApkName = "Idlix-Mobile-v$MobileVersion.apk"
 $tvApkName = "Idlix-TV-v$TvVersion.apk"
-Copy-Item "app-mobile\build\outputs\apk\debug\app-mobile-debug.apk" "APK_Installers\Mobile_HP\$mobileApkName" -Force
-Copy-Item "app-tv\build\outputs\apk\debug\app-tv-debug.apk" "APK_Installers\Android_TV\$tvApkName" -Force
+Copy-Item "app-mobile\build\outputs\apk\release\app-mobile-release.apk" "APK_Installers\Mobile_HP\$mobileApkName" -Force
+Copy-Item "app-tv\build\outputs\apk\release\app-tv-release.apk" "APK_Installers\Android_TV\$tvApkName" -Force
 
 # 6. Commit version bump and push source code
 git add releases.ini app-mobile/build.gradle.kts app-tv/build.gradle.kts

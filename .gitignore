@@ -73,3 +73,4 @@ yarn-error.log*
 # ==========================================
 .agents/
 .playwright-mcp/
+tools/apktool/

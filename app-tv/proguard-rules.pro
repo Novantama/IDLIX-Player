@@ -39,3 +39,6 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Android TV Channels & WorkManager
+-keep class com.idlix.tv.channel.** { *; }

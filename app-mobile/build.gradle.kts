@@ -42,13 +42,22 @@ android {
             }
         }
         create("release") {
-            val storeFilePath = localProperties.getProperty("storeFile") ?: "keystore.jks"
-            val keystoreFile = file(storeFilePath)
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = localProperties.getProperty("storePassword")
-                keyAlias = localProperties.getProperty("keyAlias")
-                keyPassword = localProperties.getProperty("keyPassword")
+            val storeFilePath = System.getenv("RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
+                ?: localProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+            val storePass = System.getenv("RELEASE_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+                ?: localProperties.getProperty("storePassword")?.takeIf { it.isNotBlank() }
+            val alias = System.getenv("RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+                ?: localProperties.getProperty("keyAlias")?.takeIf { it.isNotBlank() }
+            val keyPass = System.getenv("RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                ?: localProperties.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
+            if (storeFilePath != null && storePass != null && alias != null && keyPass != null) {
+                val keystoreFile = rootProject.file(storeFilePath)
+                if (keystoreFile.exists()) {
+                    storeFile = keystoreFile
+                    storePassword = storePass
+                    keyAlias = alias
+                    keyPassword = keyPass
+                }
             }
         }
     }
@@ -57,7 +66,17 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (
+                releaseSigning.storeFile?.exists() == true &&
+                !releaseSigning.storePassword.isNullOrBlank() &&
+                !releaseSigning.keyAlias.isNullOrBlank() &&
+                !releaseSigning.keyPassword.isNullOrBlank()
+            ) {
+                releaseSigning
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

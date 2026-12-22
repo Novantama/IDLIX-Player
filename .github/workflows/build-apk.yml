@@ -24,8 +24,28 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APKs
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Prepare Release Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            mkdir -p signing
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > signing/release.keystore
+            echo "RELEASE_STORE_FILE=signing/release.keystore" >> "$GITHUB_ENV"
+            echo "Release keystore configured."
+          else
+            echo "RELEASE_KEYSTORE_BASE64 not set; release builds will fall back to debug keystore."
+          fi
+
+      - name: Run Unit Tests & Build Release APKs
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew test assembleRelease --no-daemon --stacktrace
 
       - name: Rename APKs with version
         id: versions
@@ -34,17 +54,21 @@ jobs:
           TV_VER=$(grep -oE 'versionName\s*=\s*"[^"]+"' app-tv/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
           echo "mobile_ver=${MOBILE_VER}" >> "$GITHUB_OUTPUT"
           echo "tv_ver=${TV_VER}" >> "$GITHUB_OUTPUT"
-          cp app-mobile/build/outputs/apk/debug/app-mobile-debug.apk "app-mobile/build/outputs/apk/debug/Idlix-Mobile-v${MOBILE_VER}.apk"
-          cp app-tv/build/outputs/apk/debug/app-tv-debug.apk "app-tv/build/outputs/apk/debug/Idlix-TV-v${TV_VER}.apk"
+          cp app-mobile/build/outputs/apk/release/app-mobile-release.apk "app-mobile/build/outputs/apk/release/Idlix-Mobile-v${MOBILE_VER}.apk"
+          cp app-tv/build/outputs/apk/release/app-tv-release.apk "app-tv/build/outputs/apk/release/Idlix-TV-v${TV_VER}.apk"
 
       - name: Upload Mobile APK
         uses: actions/upload-artifact@v4
         with:
           name: Idlix-Mobile-v${{ steps.versions.outputs.mobile_ver }}
-          path: app-mobile/build/outputs/apk/debug/Idlix-Mobile-v${{ steps.versions.outputs.mobile_ver }}.apk
+          path: app-mobile/build/outputs/apk/release/Idlix-Mobile-v${{ steps.versions.outputs.mobile_ver }}.apk
 
       - name: Upload TV APK
         uses: actions/upload-artifact@v4
         with:
           name: Idlix-TV-v${{ steps.versions.outputs.tv_ver }}
-          path: app-tv/build/outputs/apk/debug/Idlix-TV-v${{ steps.versions.outputs.tv_ver }}.apk
+          path: app-tv/build/outputs/apk/release/Idlix-TV-v${{ steps.versions.outputs.tv_ver }}.apk
+
+      - name: Cleanup Release Keystore
+        if: always()
+        run: rm -f signing/release.keystore
