@@ -1,6 +1,11 @@
 package com.idlix.tv
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.Context
+import android.os.Build
+import android.os.Process
+import android.util.Log
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -14,6 +19,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
+
+internal fun isMainProcessName(processName: String?, packageName: String): Boolean {
+    return processName.isNullOrBlank() || processName == packageName
+}
 
 class IdlixTvApp : Application(), ImageLoaderFactory {
 
@@ -23,10 +33,39 @@ class IdlixTvApp : Application(), ImageLoaderFactory {
         super.onCreate()
         appContext = this
         ApiClient.init(this, "IdlixTV-Client/1.0 (Android TV)")
+
+        if (!isMainProcessName(resolveCurrentProcessName(), packageName)) {
+            return
+        }
+
         PlayerAppearanceStore.init(this)
 
-        TvChannelSyncWorker.schedulePeriodicSync(this)
+        try {
+            TvChannelSyncWorker.schedulePeriodicSync(this)
+        } catch (t: Throwable) {
+            Log.w("IdlixTvApp", "Failed to schedule periodic channel sync", t)
+        }
         observeWatchHistoryForWatchNext()
+    }
+
+    private fun resolveCurrentProcessName(): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return Application.getProcessName()
+        }
+        try {
+            val cmdline = File("/proc/self/cmdline").readText()
+                .replace("\u0000", "")
+                .trim()
+            if (cmdline.isNotBlank()) return cmdline
+        } catch (_: Throwable) {
+        }
+        return try {
+            val pid = Process.myPid()
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun observeWatchHistoryForWatchNext() {

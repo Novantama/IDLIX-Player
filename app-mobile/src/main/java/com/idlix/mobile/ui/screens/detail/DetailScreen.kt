@@ -136,7 +136,11 @@ fun DetailScreen(
                 retryLabel = context.getString(R.string.retry),
                 failedFormat = context.getString(R.string.turnstile_failed_format)
             )
-            turnstileLauncher.launch(intent)
+            try {
+                turnstileLauncher.launch(intent)
+            } catch (_: Throwable) {
+                viewModel.submitVerificationToken(null)
+            }
         }
     }
 

@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -172,12 +173,16 @@ internal fun createTurnstileWebView(
         isFocusable = true
         isFocusableInTouchMode = true
 
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(this, true)
-        if (deviceId.isNotBlank()) {
-            cookieManager.setCookie(normalizedOrigin, "did=$deviceId; Path=/")
-            cookieManager.flush()
+        try {
+            val cookieManager = CookieManager.getInstance()
+            cookieManager.setAcceptCookie(true)
+            cookieManager.setAcceptThirdPartyCookies(this, true)
+            if (deviceId.isNotBlank()) {
+                cookieManager.setCookie(normalizedOrigin, "did=$deviceId; Path=/")
+                cookieManager.flush()
+            }
+        } catch (t: Throwable) {
+            Log.w("TurnstileVerify", "CookieManager setup skipped: ${t.message}")
         }
 
         settings.javaScriptEnabled = true
@@ -221,8 +226,18 @@ internal fun createTurnstileWebView(
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    onError("webview_error_${error?.errorCode ?: -1}")
+                    val code = error?.errorCode ?: -1
+                    mainHandler.post { onError("webview_error_$code") }
                 }
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?
+            ): Boolean {
+                Log.w("TurnstileVerify", "WebView renderer gone (didCrash=${detail?.didCrash()})")
+                mainHandler.post { onError("webview_renderer_crashed") }
+                return true
             }
         }
 

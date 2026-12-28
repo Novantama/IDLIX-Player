@@ -6,6 +6,7 @@
             android:name=".TurnstileVerificationActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:exported="false"
+            android:hardwareAccelerated="false"
             android:process=":verify"
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
     </application>

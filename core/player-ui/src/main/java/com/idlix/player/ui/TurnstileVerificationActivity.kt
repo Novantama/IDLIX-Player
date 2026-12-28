@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -32,7 +33,7 @@ class TurnstileVerificationActivity : Activity() {
 
     private var siteKey: String = ""
     private var action: String = "play"
-    private var originUrl: String = "${ApiClient.getUpstreamOrigin()}/"
+    private var originUrl: String = ""
     private var deviceId: String = ""
     private var titleTextValue: String = "Security Verification"
     private var descTextValue: String = "Complete the security check below to start playback."
@@ -175,32 +176,42 @@ class TurnstileVerificationActivity : Activity() {
         mountWebView()
     }
 
+    private fun showVerificationError(err: String) {
+        val formatted = try {
+            String.format(failedFormatValue, err)
+        } catch (_: Exception) {
+            "Verification failed ($err)"
+        }
+        errorText.text = formatted
+        errorText.visibility = View.VISIBLE
+        retryButton.visibility = View.VISIBLE
+        retryButton.requestFocus()
+    }
+
     private fun mountWebView() {
         destroyWebView()
-        val created = createTurnstileWebView(
-            context = this,
-            siteKey = siteKey,
-            action = action,
-            originUrl = originUrl,
-            deviceId = deviceId,
-            onTokenReceived = { token ->
-                android.util.Log.d("TurnstileVerify", "Activity finishing with token len=${token.length}")
-                setResult(RESULT_OK, Intent().putExtra(EXTRA_TOKEN, token))
-                finish()
-            },
-            onError = { err ->
-                val formatted = try {
-                    String.format(failedFormatValue, err)
-                } catch (_: Exception) {
-                    "Verification failed ($err)"
+        try {
+            val created = createTurnstileWebView(
+                context = this,
+                siteKey = siteKey,
+                action = action,
+                originUrl = originUrl,
+                deviceId = deviceId,
+                onTokenReceived = { token ->
+                    Log.d("TurnstileVerify", "Activity finishing with token len=${token.length}")
+                    setResult(RESULT_OK, Intent().putExtra(EXTRA_TOKEN, token))
+                    finish()
+                },
+                onError = { err ->
+                    showVerificationError(err)
                 }
-                errorText.text = formatted
-                errorText.visibility = View.VISIBLE
-                retryButton.visibility = View.VISIBLE
-            }
-        )
-        webView = created
-        webContainer.addView(created)
+            )
+            webView = created
+            webContainer.addView(created)
+        } catch (t: Throwable) {
+            Log.e("TurnstileVerify", "Failed to mount Turnstile WebView", t)
+            showVerificationError("webview_unavailable")
+        }
     }
 
     private fun destroyWebView() {
