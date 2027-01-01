@@ -22,6 +22,10 @@ import com.idlix.data.model.RevokeSessionRequest
 import com.idlix.data.model.SearchResponse
 import com.idlix.data.model.SeriesDetail
 import com.idlix.data.model.SeriesListResponse
+import com.idlix.data.model.WatchProgressListResponse
+import com.idlix.data.model.WatchProgressSingleResponse
+import com.idlix.data.model.WatchProgressUpdateRequest
+import com.idlix.data.model.WatchProgressUpdateResponse
 import com.idlix.data.repository.IdlixRepository
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
@@ -62,6 +66,11 @@ private class FakePlaybackApi(
     override suspend fun getSessions(): Response<AuthSessionsResponse> = Response.success(AuthSessionsResponse())
     override suspend fun revokeSession(request: RevokeSessionRequest): Response<Unit> = Response.success(Unit)
     override suspend fun logoutOtherSessions(): Response<Unit> = Response.success(Unit)
+    override suspend fun getWatchProgress(): Response<WatchProgressListResponse> = Response.success(WatchProgressListResponse())
+    override suspend fun getItemWatchProgress(contentType: String, contentId: String): Response<WatchProgressSingleResponse> = Response.success(WatchProgressSingleResponse())
+    override suspend fun updateWatchProgress(request: WatchProgressUpdateRequest): Response<WatchProgressUpdateResponse> = Response.success(WatchProgressUpdateResponse())
+    override suspend fun dismissWatchProgress(contentType: String, contentId: String): Response<Unit> = Response.success(Unit)
+    override suspend fun clearWatchHistory(): Response<Unit> = Response.success(Unit)
 }
 
 private class FakeMajorplayApi : MajorplayApiService {

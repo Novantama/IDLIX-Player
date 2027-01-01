@@ -24,6 +24,10 @@ import com.idlix.data.model.SearchResponse
 import com.idlix.data.model.SeriesDetail
 import com.idlix.data.model.SeriesListResponse
 import com.idlix.data.model.UserPlan
+import com.idlix.data.model.WatchProgressListResponse
+import com.idlix.data.model.WatchProgressSingleResponse
+import com.idlix.data.model.WatchProgressUpdateRequest
+import com.idlix.data.model.WatchProgressUpdateResponse
 import com.idlix.data.repository.AuthRepository
 import kotlinx.coroutines.runBlocking
 import okhttp3.Cookie
@@ -78,6 +82,11 @@ private class FakeAuthApi(
     override suspend fun getSessions() = sessionsHandler()
     override suspend fun revokeSession(request: RevokeSessionRequest) = revokeHandler(request)
     override suspend fun logoutOtherSessions() = logoutOthersHandler()
+    override suspend fun getWatchProgress(): Response<WatchProgressListResponse> = Response.success(WatchProgressListResponse())
+    override suspend fun getItemWatchProgress(contentType: String, contentId: String): Response<WatchProgressSingleResponse> = Response.success(WatchProgressSingleResponse())
+    override suspend fun updateWatchProgress(request: WatchProgressUpdateRequest): Response<WatchProgressUpdateResponse> = Response.success(WatchProgressUpdateResponse())
+    override suspend fun dismissWatchProgress(contentType: String, contentId: String): Response<Unit> = Response.success(Unit)
+    override suspend fun clearWatchHistory(): Response<Unit> = Response.success(Unit)
 }
 
 class AuthContractTest {

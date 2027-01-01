@@ -50,6 +50,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -68,7 +69,11 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.idlix.data.local.PlayerAppearanceStore
 import com.idlix.data.model.PlaybackSpeed
+import com.idlix.player.ui.AudioTrackOption
+import com.idlix.player.ui.PlayerTrackUtils
+import com.idlix.player.ui.PlayerVideoInfo
 import com.idlix.player.ui.SubtitleOverlay
+import com.idlix.player.ui.VideoQualityOption
 import com.idlix.player.ui.rememberPlayerCues
 import com.idlix.tv.R
 import com.idlix.tv.ui.components.TvLoadingSpinner
@@ -166,6 +171,25 @@ fun PlayerScreen(
     var isEditingPositionOnVideo by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
     var isSpeedPickerVisible by remember { mutableStateOf(false) }
+    var isOptionsModalVisible by remember { mutableStateOf(false) }
+    var availableQualities by remember { mutableStateOf<List<VideoQualityOption>>(emptyList()) }
+    var isQualityAuto by remember { mutableStateOf(true) }
+    var availableAudioTracks by remember { mutableStateOf<List<AudioTrackOption>>(emptyList()) }
+    var isAudioAuto by remember { mutableStateOf(true) }
+    var videoInfo by remember { mutableStateOf<PlayerVideoInfo?>(null) }
+
+    fun refreshTrackOptions(player: ExoPlayer?) {
+        if (player == null) return
+        availableQualities = PlayerTrackUtils.extractVideoQualityOptions(player.currentTracks)
+        isQualityAuto = PlayerTrackUtils.isVideoQualityAuto(player)
+        availableAudioTracks = PlayerTrackUtils.extractAudioTrackOptions(player.currentTracks)
+        isAudioAuto = PlayerTrackUtils.isAudioTrackAuto(player)
+        videoInfo = PlayerTrackUtils.extractPlayerVideoInfo(
+            player = player,
+            speedLabel = playbackSpeed.shortLabel,
+            viewerTier = uiState.resolvedStream?.viewerTier ?: "guest"
+        )
+    }
 
     val remainingMs = if (duration > 0L) (duration - currentPos).coerceAtLeast(0L) else Long.MAX_VALUE
     val isNearEnd = duration > 60_000L && remainingMs in 0L..90_000L
@@ -227,8 +251,8 @@ fun PlayerScreen(
     }
 
     // Auto-hide controls after 6 seconds of inactivity, paused during modal, scrubbing, editor or next episode prompt
-    LaunchedEffect(showControls, uiState.isSubtitlePickerVisible, isSpeedPickerVisible, isScrubbing, userInteractionCount, isNextPromptVisible, isEditingPositionOnVideo) {
-        if (uiState.isSubtitlePickerVisible || isSpeedPickerVisible || isScrubbing || isNextPromptVisible || isEditingPositionOnVideo) {
+    LaunchedEffect(showControls, uiState.isSubtitlePickerVisible, isSpeedPickerVisible, isOptionsModalVisible, isScrubbing, userInteractionCount, isNextPromptVisible, isEditingPositionOnVideo) {
+        if (uiState.isSubtitlePickerVisible || isSpeedPickerVisible || isOptionsModalVisible || isScrubbing || isNextPromptVisible || isEditingPositionOnVideo) {
             // Keep controls open or don't steal focus from prompt / modals
             return@LaunchedEffect
         }
@@ -237,15 +261,15 @@ fun PlayerScreen(
             showControls = false
         } else {
             try {
-                if (!isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible) {
+                if (!isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isOptionsModalVisible) {
                     rootFocusRequester.requestFocus()
                 }
             } catch (e: Exception) {}
         }
     }
 
-    LaunchedEffect(showControls, isSpeedPickerVisible, uiState.isSubtitlePickerVisible, isEditingPositionOnVideo) {
-        if (showControls && !isSpeedPickerVisible && !uiState.isSubtitlePickerVisible && !isEditingPositionOnVideo) {
+    LaunchedEffect(showControls, isSpeedPickerVisible, isOptionsModalVisible, uiState.isSubtitlePickerVisible, isEditingPositionOnVideo) {
+        if (showControls && !isSpeedPickerVisible && !isOptionsModalVisible && !uiState.isSubtitlePickerVisible && !isEditingPositionOnVideo) {
             delay(50)
             try {
                 playButtonFocusRequester.requestFocus()
@@ -278,6 +302,10 @@ fun PlayerScreen(
                                 true
                             } else if (isSpeedPickerVisible) {
                                 isSpeedPickerVisible = false
+                                userInteractionCount++
+                                true
+                            } else if (isOptionsModalVisible) {
+                                isOptionsModalVisible = false
                                 userInteractionCount++
                                 true
                             } else if (isNextPromptVisible) {
@@ -615,8 +643,18 @@ fun PlayerScreen(
 
             DisposableEffect(lifecycleOwner, exoPlayer) {
                 val playerListener = object : Player.Listener {
+                    override fun onTracksChanged(tracks: Tracks) {
+                        refreshTrackOptions(exoPlayer)
+                    }
+
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (playbackState == Player.STATE_ENDED) {
+                            try {
+                                val finalDur = exoPlayer.duration
+                                if (finalDur > 0L) {
+                                    viewModel.saveProgress(playbackContentId, finalDur, finalDur, forceFlush = true)
+                                }
+                            } catch (_: Exception) {}
                             val latestState = viewModel.uiState.value
                             if (latestState.nextEpisode != null && !latestState.isNextEpisodeDismissed) {
                                 viewModel.playNextEpisode()
@@ -638,7 +676,7 @@ fun PlayerScreen(
                                 val currentPosition = exoPlayer.currentPosition
                                 val totalDuration = exoPlayer.duration
                                 if (totalDuration > 0) {
-                                    viewModel.saveProgress(playbackContentId, currentPosition, totalDuration)
+                                    viewModel.saveProgress(playbackContentId, currentPosition, totalDuration, forceFlush = true)
                                 }
                             } catch (_: Exception) {}
                         }
@@ -666,7 +704,7 @@ fun PlayerScreen(
                         val finalPos = exoPlayer.currentPosition
                         val finalDur = exoPlayer.duration
                         if (finalDur > 0) {
-                            viewModel.saveProgress(playbackContentId, finalPos, finalDur)
+                            viewModel.saveProgress(playbackContentId, finalPos, finalDur, forceFlush = true)
                         }
                     } catch (_: Exception) {}
                     activePlayer = null
@@ -709,7 +747,7 @@ fun PlayerScreen(
             // D-Pad Player Controls
             TvPlayerControls(
                 title = resolved.title,
-                isVisible = showControls && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isEditingPositionOnVideo,
+                isVisible = showControls && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isOptionsModalVisible && !isEditingPositionOnVideo,
                 isPlaying = isPlaying,
                 currentPosMs = currentPos,
                 durationMs = duration,
@@ -771,6 +809,11 @@ fun PlayerScreen(
                 },
                 onOpenSpeedPicker = {
                     isSpeedPickerVisible = true
+                    userInteractionCount++
+                },
+                onOpenPlayerOptions = {
+                    refreshTrackOptions(exoPlayer)
+                    isOptionsModalVisible = true
                     userInteractionCount++
                 }
             )
@@ -867,6 +910,39 @@ fun PlayerScreen(
                 }
             )
 
+            // Player Options Modal (Quality, Audio, Seek to Time, Info)
+            TvPlayerOptionsModal(
+                isVisible = isOptionsModalVisible,
+                qualityOptions = availableQualities,
+                isQualityAuto = isQualityAuto,
+                audioOptions = availableAudioTracks,
+                isAudioAuto = isAudioAuto,
+                videoInfo = videoInfo,
+                currentPositionMs = currentPos,
+                durationMs = duration,
+                onSelectQuality = { option ->
+                    PlayerTrackUtils.selectVideoQuality(exoPlayer, option)
+                    refreshTrackOptions(exoPlayer)
+                    isOptionsModalVisible = false
+                    userInteractionCount++
+                },
+                onSelectAudio = { option ->
+                    PlayerTrackUtils.selectAudioTrack(exoPlayer, option)
+                    refreshTrackOptions(exoPlayer)
+                    isOptionsModalVisible = false
+                    userInteractionCount++
+                },
+                onSeekTo = { targetMs ->
+                    exoPlayer.seekTo(targetMs)
+                    isOptionsModalVisible = false
+                    userInteractionCount++
+                },
+                onDismiss = {
+                    isOptionsModalVisible = false
+                    userInteractionCount++
+                }
+            )
+
             // Direct in-player subtitle position editor overlay
             if (isEditingPositionOnVideo) {
                 SubtitlePositionEditorContent(
@@ -888,7 +964,7 @@ fun PlayerScreen(
                 TvNextEpisodePrompt(
                     nextEpisode = uiState.nextEpisode!!,
                     remainingSeconds = remainingSec,
-                    isVisible = isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isEditingPositionOnVideo,
+                    isVisible = isNextPromptVisible && !uiState.isSubtitlePickerVisible && !isSpeedPickerVisible && !isOptionsModalVisible && !isEditingPositionOnVideo,
                     onPlayNext = {
                         viewModel.playNextEpisode()
                     },

@@ -5,6 +5,7 @@ import com.idlix.data.api.IdlixApiService
 import com.idlix.data.api.UpstreamResolver
 import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.PersistentCookieJar
+import com.idlix.data.local.WatchHistoryStore
 import com.idlix.data.model.ApiErrorResponse
 import com.idlix.data.model.AuthLoginResult
 import com.idlix.data.model.AuthSessionItem
@@ -32,7 +33,18 @@ class AuthRepository(
             ApiClient.setAutoDetectedUpstreamUrl(resolved)
         }
     },
-    private val onSessionChanged: () -> Unit = { IdlixRepository.clearPlaybackCache() }
+    private val onSessionChanged: () -> Unit = { IdlixRepository.clearPlaybackCache() },
+    private val onAuthenticated: () -> Unit = {
+        ApiClient.applicationContext?.let { ctx ->
+            WatchProgressSyncRepository.default.syncFromServerAsync(ctx, force = true)
+        }
+    },
+    private val onClearedSession: () -> Unit = {
+        WatchProgressSyncRepository.default.resetCache()
+        ApiClient.applicationContext?.let { ctx ->
+            WatchHistoryStore.getInstance(ctx).clearSyncedItems()
+        }
+    }
 ) {
     private val idlixApi: IdlixApiService get() = idlixApiProvider()
 
@@ -58,11 +70,13 @@ class AuthRepository(
                     val user = resp.body()?.user
                     if (user != null) {
                         AuthSessionStore.setAuthenticated(user)
+                        onAuthenticated()
                     }
                 } else if (resp.code() == 401) {
                     cookieJar.clearAuthCookies()
                     AuthSessionStore.setGuest()
                     onSessionChanged()
+                    onClearedSession()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -116,6 +130,7 @@ class AuthRepository(
                 if (resolvedUser != null) {
                     AuthSessionStore.setAuthenticated(resolvedUser)
                     onSessionChanged()
+                    onAuthenticated()
                     return@withContext AuthLoginResult.Success(resolvedUser)
                 }
                 return@withContext AuthLoginResult.Error(
@@ -170,6 +185,7 @@ class AuthRepository(
                 cookieJar.clearAuthCookies()
                 AuthSessionStore.setGuest()
                 onSessionChanged()
+                onClearedSession()
                 return@withContext Result.failure(Exception("Sesi akun telah berakhir"))
             }
             val err = parseApiError(resp.errorBody()?.string())
@@ -290,6 +306,7 @@ class AuthRepository(
         cookieJar.clearAuthCookies()
         AuthSessionStore.setGuest()
         onSessionChanged()
+        onClearedSession()
     }
 
     private fun parseApiError(rawBody: String?): ApiErrorResponse? {

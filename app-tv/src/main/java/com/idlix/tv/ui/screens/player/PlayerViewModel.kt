@@ -15,9 +15,11 @@ import com.idlix.data.model.SubdlSubtitle
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.SubdlRepository
+import com.idlix.data.repository.WatchProgressSyncRepository
 import com.idlix.data.util.SubdlTitleCleaner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +79,8 @@ class PlayerViewModel(
     private var currentSlug: String? = null
     private var currentSeasonNumber: Int? = null
     private var currentEpisodeNumber: Int? = null
+    private var activeProgressToken: String = ""
+    private var activePlaybackSessionId: String = ""
 
     private var loadStreamJob: Job? = null
     private var nextEpisodeJob: Job? = null
@@ -127,6 +131,8 @@ class PlayerViewModel(
         currentSlug = slug
         currentSeasonNumber = seasonNumber
         currentEpisodeNumber = episodeNumber
+        activeProgressToken = ""
+        activePlaybackSessionId = ""
 
         val savedPos = historyStore.getSavedPosition(contentId)
 
@@ -166,6 +172,14 @@ class PlayerViewModel(
                 }
             }
 
+            val remoteResumeDeferred = async {
+                WatchProgressSyncRepository.default.fetchResumePositionMs(
+                    contentType = contentType,
+                    contentId = contentId,
+                    localFallbackMs = savedPos
+                )
+            }
+
             val result = repository.resolveStream(
                 contentType = contentType,
                 contentId = contentId,
@@ -190,6 +204,21 @@ class PlayerViewModel(
             )
 
             result.onSuccess { resolved ->
+                val effectiveInitialPos = try {
+                    remoteResumeDeferred.await()
+                } catch (_: Exception) {
+                    savedPos
+                }
+                if (effectiveInitialPos != savedPos && effectiveInitialPos > 0L) {
+                    historyStore.applyRemoteResumePosition(
+                        contentId = contentId,
+                        positionMs = effectiveInitialPos,
+                        durationMs = resolved.durationSec * 1000L
+                    )
+                }
+                activeProgressToken = resolved.progressToken
+                activePlaybackSessionId = resolved.playbackSessionId
+
                 val prefLang = com.idlix.data.util.LocaleHelper.getPreferredLanguage()
                 val fallbackLang = if (prefLang.equals("id", ignoreCase = true) || prefLang.equals("in", ignoreCase = true)) "en" else "id"
                 val defaultSub = resolved.subtitles.firstOrNull {
@@ -205,11 +234,13 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     resolvedStream = resolved,
+                    initialPositionMs = effectiveInitialPos,
                     selectedSubtitle = defaultSub,
                     isSubtitleEnabled = defaultSub != null,
                     activeContentId = contentId
                 )
             }.onFailure { err ->
+                remoteResumeDeferred.cancel()
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = err.localizedMessage ?: "Failed to play video"
@@ -595,10 +626,25 @@ class PlayerViewModel(
         _uiState.value = _uiState.value.copy(isSubtitleEnabled = !current)
     }
 
-    fun saveProgress(contentId: String, currentPosMs: Long, durationMs: Long) {
+    fun saveProgress(
+        contentId: String,
+        currentPosMs: Long,
+        durationMs: Long,
+        forceFlush: Boolean = false
+    ) {
         val targetId = contentId.ifBlank { currentContentId }
         if (targetId.isNotBlank() && durationMs > 0) {
             historyStore.updateProgress(targetId, currentPosMs, durationMs)
+            WatchProgressSyncRepository.default.reportPlaybackProgress(
+                historyStore = historyStore,
+                contentType = currentContentType,
+                contentId = targetId,
+                positionMs = currentPosMs,
+                durationMs = durationMs,
+                progressToken = activeProgressToken,
+                playbackSessionId = activePlaybackSessionId,
+                forceFlush = forceFlush
+            )
         }
     }
 }

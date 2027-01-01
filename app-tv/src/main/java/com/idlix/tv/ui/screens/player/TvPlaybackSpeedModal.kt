@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Speed
@@ -102,57 +104,66 @@ fun TvPlaybackSpeedModal(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            PlaybackSpeed.entries.forEach { option ->
-                val isSelected = option == currentSpeed
-                val label = when (option) {
-                    PlaybackSpeed.SLOW -> stringResource(R.string.speed_slow)
-                    PlaybackSpeed.NORMAL -> stringResource(R.string.speed_normal)
-                    PlaybackSpeed.FAST -> stringResource(R.string.speed_fast)
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PlaybackSpeed.entries.forEach { option ->
+                    val isSelected = option == currentSpeed
+                    val label = when (option) {
+                        PlaybackSpeed.SLOW -> stringResource(R.string.speed_slow)
+                        PlaybackSpeed.NORMAL -> stringResource(R.string.speed_normal)
+                        PlaybackSpeed.FAST -> stringResource(R.string.speed_fast)
+                        else -> option.shortLabel
+                    }
 
-                Card(
-                    onClick = { onSelectSpeed(option) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .then(if (isSelected) Modifier.focusRequester(activeItemFocusRequester) else Modifier),
-                    shape = CardDefaults.shape(shape = RoundedCornerShape(8.dp)),
-                    colors = CardDefaults.colors(
-                        containerColor = if (isSelected) NetflixRed.copy(alpha = 0.25f) else NetflixDarkCard,
-                        focusedContainerColor = NetflixRed
-                    ),
-                    scale = CardDefaults.scale(focusedScale = 1.03f),
-                    border = CardDefaults.border(
-                        border = if (isSelected) Border(BorderStroke(1.dp, NetflixRed)) else Border.None,
-                        focusedBorder = Border(BorderStroke(2.dp, NetflixWhite))
-                    )
-                ) {
-                    Row(
+                    Card(
+                        onClick = { onSelectSpeed(option) },
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = label,
-                            color = NetflixWhite,
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .then(if (isSelected) Modifier.focusRequester(activeItemFocusRequester) else Modifier),
+                        shape = CardDefaults.shape(shape = RoundedCornerShape(8.dp)),
+                        colors = CardDefaults.colors(
+                            containerColor = if (isSelected) NetflixRed.copy(alpha = 0.25f) else NetflixDarkCard,
+                            focusedContainerColor = NetflixRed
+                        ),
+                        scale = CardDefaults.scale(focusedScale = 1.03f),
+                        border = CardDefaults.border(
+                            border = if (isSelected) Border(BorderStroke(1.dp, NetflixRed)) else Border.None,
+                            focusedBorder = Border(BorderStroke(2.dp, NetflixWhite))
                         )
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .background(NetflixWhite.copy(alpha = 0.18f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = NetflixWhite,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                color = NetflixWhite,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .background(NetflixWhite.copy(alpha = 0.18f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = NetflixWhite,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
 import com.idlix.data.model.WatchHistoryItem
+import com.idlix.data.repository.WatchProgressSyncRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,7 @@ class ContinueWatchingViewModel(
 
     init {
         loadHistory()
+        WatchProgressSyncRepository.default.syncFromServerAsync(getApplication(), force = true)
         viewModelScope.launch {
             historyStore.historyFlow.collect {
                 loadHistory()
@@ -39,12 +41,13 @@ class ContinueWatchingViewModel(
     }
 
     fun removeItem(contentId: String) {
-        historyStore.removeItem(contentId)
+        val itemType = historyStore.getAllHistory().firstOrNull { it.contentId == contentId }?.contentType
+        WatchProgressSyncRepository.default.dismissItem(historyStore, contentId, itemType)
         loadHistory()
     }
 
     fun clearAll() {
-        historyStore.clearAll()
+        WatchProgressSyncRepository.default.clearAllHistory(historyStore)
         loadHistory()
     }
 }

@@ -15,7 +15,8 @@ data class WatchHistoryItem(
     val episodeNumber: Int? = null,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
-    val lastWatchedTime: Long = System.currentTimeMillis()
+    val lastWatchedTime: Long = System.currentTimeMillis(),
+    val syncedToAccount: Boolean = false
 ) {
     val progressFraction: Float
         get() = if (durationMs > 0L) {
@@ -37,7 +38,8 @@ data class WatchHistoryItem(
             else -> ""
         }
 
-    // Has user started watching (>= 10 sec) and not yet finished (< 95% of duration)?
+    // Has user started watching (>= 10 sec, or synced from account with > 0s) and not yet finished (< 95% of duration)?
     val isUnfinished: Boolean
-        get() = positionMs >= 10_000L && (durationMs <= 0L || positionMs < (durationMs * 0.95))
+        get() = (positionMs >= 10_000L || (syncedToAccount && positionMs > 0L)) &&
+            (durationMs <= 0L || positionMs < (durationMs * 0.95))
 }

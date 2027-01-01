@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +63,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -71,7 +73,11 @@ import com.idlix.data.model.PlaybackSpeed
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.local.PlayerAppearanceStore
+import com.idlix.player.ui.AudioTrackOption
+import com.idlix.player.ui.PlayerTrackUtils
+import com.idlix.player.ui.PlayerVideoInfo
 import com.idlix.player.ui.SubtitleOverlay
+import com.idlix.player.ui.VideoQualityOption
 import com.idlix.player.ui.rememberPlayerCues
 import com.idlix.mobile.R
 import com.idlix.mobile.player.MediaSourceHelper
@@ -115,7 +121,7 @@ fun MobilePlayerView(
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
     onRetryPlayback: () -> Unit,
-    onSaveProgress: (currentPosMs: Long, durationMs: Long) -> Unit,
+    onSaveProgress: (currentPosMs: Long, durationMs: Long, forceFlush: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -129,6 +135,28 @@ fun MobilePlayerView(
     var isPlaying by remember { mutableStateOf(true) }
     var playbackSpeed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
     var isSpeedPickerVisible by remember { mutableStateOf(false) }
+    var isOptionsSheetVisible by remember { mutableStateOf(false) }
+    var isScreenLocked by remember { mutableStateOf(false) }
+    var showUnlockHint by remember { mutableStateOf(false) }
+
+    var availableQualities by remember { mutableStateOf<List<VideoQualityOption>>(emptyList()) }
+    var isQualityAuto by remember { mutableStateOf(true) }
+    var availableAudioTracks by remember { mutableStateOf<List<AudioTrackOption>>(emptyList()) }
+    var isAudioAuto by remember { mutableStateOf(true) }
+    var videoInfo by remember { mutableStateOf<PlayerVideoInfo?>(null) }
+
+    fun refreshTrackOptions(player: ExoPlayer?) {
+        if (player == null) return
+        availableQualities = PlayerTrackUtils.extractVideoQualityOptions(player.currentTracks)
+        isQualityAuto = PlayerTrackUtils.isVideoQualityAuto(player)
+        availableAudioTracks = PlayerTrackUtils.extractAudioTrackOptions(player.currentTracks)
+        isAudioAuto = PlayerTrackUtils.isAudioTrackAuto(player)
+        videoInfo = PlayerTrackUtils.extractPlayerVideoInfo(
+            player = player,
+            speedLabel = playbackSpeed.shortLabel,
+            viewerTier = resolvedStream?.viewerTier ?: "guest"
+        )
+    }
 
     // Gestures feedback state
     var brightnessIndicator by remember { mutableStateOf<Float?>(null) }
@@ -141,16 +169,24 @@ fun MobilePlayerView(
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
 
     // Auto-hide controls after 5 seconds of inactivity
-    LaunchedEffect(showControls, isPlaying, isSpeedPickerVisible, userInteractionCount) {
-        if (showControls && isPlaying && !isSpeedPickerVisible) {
+    LaunchedEffect(showControls, isPlaying, isSpeedPickerVisible, isOptionsSheetVisible, userInteractionCount) {
+        if (showControls && isPlaying && !isSpeedPickerVisible && !isOptionsSheetVisible) {
             delay(5000)
             showControls = false
+        }
+    }
+
+    LaunchedEffect(showUnlockHint, isScreenLocked) {
+        if (isScreenLocked && showUnlockHint) {
+            delay(3000)
+            showUnlockHint = false
         }
     }
 
     LaunchedEffect(isInPipMode) {
         if (isInPipMode) {
             isSpeedPickerVisible = false
+            isOptionsSheetVisible = false
         }
     }
 
@@ -380,7 +416,7 @@ fun MobilePlayerView(
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
                     isPlaying = exoPlayer.isPlaying
                     if (Math.abs(currentPosMs - lastSavedPos) >= 5000L && durationMs > 0) {
-                        onSaveProgress(currentPosMs, durationMs)
+                        onSaveProgress(currentPosMs, durationMs, false)
                         lastSavedPos = currentPosMs
                     }
                     delay(500)
@@ -395,8 +431,18 @@ fun MobilePlayerView(
 
             DisposableEffect(lifecycleOwner, exoPlayer) {
                 val listener = object : Player.Listener {
+                    override fun onTracksChanged(tracks: Tracks) {
+                        refreshTrackOptions(exoPlayer)
+                    }
+
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (playbackState == Player.STATE_ENDED) {
+                            try {
+                                val finalDur = exoPlayer.duration
+                                if (finalDur > 0L) {
+                                    latestOnSaveProgress(finalDur, finalDur, true)
+                                }
+                            } catch (_: Exception) {}
                             if (latestNextEpisode != null && !latestIsNextDismissed) {
                                 latestOnPlayNextEpisode()
                             }
@@ -411,7 +457,7 @@ fun MobilePlayerView(
                             val pos = exoPlayer.currentPosition
                             val dur = exoPlayer.duration
                             if (dur > 0L) {
-                                latestOnSaveProgress(pos, dur)
+                                latestOnSaveProgress(pos, dur, true)
                             }
                             if (exoPlayer.isPlaying || exoPlayer.playWhenReady) {
                                 exoPlayer.pause()
@@ -428,7 +474,7 @@ fun MobilePlayerView(
                         val finalPos = exoPlayer.currentPosition
                         val finalDur = exoPlayer.duration
                         if (finalDur > 0) {
-                            latestOnSaveProgress(finalPos, finalDur)
+                            latestOnSaveProgress(finalPos, finalDur, true)
                         }
                     } catch (_: Exception) {}
                     PipController.isPlaybackActive = false
@@ -481,13 +527,21 @@ fun MobilePlayerView(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(exoPlayer) {
+                        .pointerInput(exoPlayer, isScreenLocked) {
                             detectTapGestures(
                                 onTap = {
-                                    showControls = !showControls
-                                    userInteractionCount++
+                                    if (isScreenLocked) {
+                                        showUnlockHint = !showUnlockHint
+                                    } else {
+                                        showControls = !showControls
+                                        userInteractionCount++
+                                    }
                                 },
                                 onDoubleTap = { offset ->
+                                    if (isScreenLocked) {
+                                        showUnlockHint = true
+                                        return@detectTapGestures
+                                    }
                                     val isRight = offset.x >= size.width / 2
                                     val delta = if (isRight) 10_000L else -10_000L
                                     val dur = exoPlayer.duration
@@ -504,7 +558,8 @@ fun MobilePlayerView(
                                 }
                             )
                         }
-                        .pointerInput(exoPlayer) {
+                        .pointerInput(exoPlayer, isScreenLocked) {
+                            if (isScreenLocked) return@pointerInput
                             detectVerticalDragGestures(
                                 onDragStart = { offset ->
                                     dragStartX = offset.x
@@ -557,47 +612,94 @@ fun MobilePlayerView(
                         }
                 )
 
-                // Overlay Controls & HUDs
-                MobilePlayerOverlay(
-                    showControls = showControls,
-                    title = title,
-                    subtitle = subtitle,
-                    isPlaying = isPlaying,
-                    currentPositionMs = currentPosMs,
-                    durationMs = durationMs,
-                    isFullscreen = isFullscreen,
-                    isSubtitleEnabled = isSubtitleEnabled,
-                    selectedSubtitle = selectedSubtitle,
-                    playbackSpeed = playbackSpeed,
-                    nextEpisode = nextEpisode,
-                    isNextEpisodeDismissed = isNextEpisodeDismissed,
-                    brightnessIndicator = brightnessIndicator,
-                    volumeIndicator = volumeIndicator,
-                    doubleTapSeekFeedback = doubleTapSeekFeedback,
-                    onTogglePlayPause = {
-                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                        userInteractionCount++
-                    },
-                    onSeekBy = { deltaMs ->
-                        val target = (exoPlayer.currentPosition + deltaMs).coerceIn(0L, exoPlayer.duration.coerceAtLeast(0L))
-                        exoPlayer.seekTo(target)
-                        userInteractionCount++
-                    },
-                    onSeekTo = { targetMs ->
-                        exoPlayer.seekTo(targetMs)
-                        userInteractionCount++
-                    },
-                    onToggleFullscreen = onToggleFullscreen,
-                    onOpenSubtitlePicker = onOpenSubtitlePicker,
-                    onOpenSpeedPicker = {
-                        isSpeedPickerVisible = true
-                        userInteractionCount++
-                    },
-                    onBackClick = onBackClick,
-                    onPlayNextEpisode = onPlayNextEpisode,
-                    onDismissNextEpisode = onDismissNextEpisode,
-                    onUserInteraction = { userInteractionCount++ }
-                )
+                // Overlay Controls & HUDs (hidden when screen lock is active)
+                if (!isScreenLocked) {
+                    MobilePlayerOverlay(
+                        showControls = showControls,
+                        title = title,
+                        subtitle = subtitle,
+                        isPlaying = isPlaying,
+                        currentPositionMs = currentPosMs,
+                        durationMs = durationMs,
+                        isFullscreen = isFullscreen,
+                        isSubtitleEnabled = isSubtitleEnabled,
+                        selectedSubtitle = selectedSubtitle,
+                        playbackSpeed = playbackSpeed,
+                        nextEpisode = nextEpisode,
+                        isNextEpisodeDismissed = isNextEpisodeDismissed,
+                        brightnessIndicator = brightnessIndicator,
+                        volumeIndicator = volumeIndicator,
+                        doubleTapSeekFeedback = doubleTapSeekFeedback,
+                        onTogglePlayPause = {
+                            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                            userInteractionCount++
+                        },
+                        onSeekBy = { deltaMs ->
+                            val target = (exoPlayer.currentPosition + deltaMs).coerceIn(0L, exoPlayer.duration.coerceAtLeast(0L))
+                            exoPlayer.seekTo(target)
+                            userInteractionCount++
+                        },
+                        onSeekTo = { targetMs ->
+                            exoPlayer.seekTo(targetMs)
+                            userInteractionCount++
+                        },
+                        onToggleFullscreen = onToggleFullscreen,
+                        onOpenSubtitlePicker = onOpenSubtitlePicker,
+                        onOpenSpeedPicker = {
+                            isSpeedPickerVisible = true
+                            userInteractionCount++
+                        },
+                        onLockScreen = {
+                            isScreenLocked = true
+                            showControls = false
+                            showUnlockHint = true
+                        },
+                        onOpenPlayerOptions = {
+                            refreshTrackOptions(exoPlayer)
+                            isOptionsSheetVisible = true
+                            userInteractionCount++
+                        },
+                        onBackClick = onBackClick,
+                        onPlayNextEpisode = onPlayNextEpisode,
+                        onDismissNextEpisode = onDismissNextEpisode,
+                        onUserInteraction = { userInteractionCount++ }
+                    )
+                } else if (showUnlockHint) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.8f),
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 28.dp)
+                            .clickable {
+                                isScreenLocked = false
+                                showUnlockHint = false
+                                showControls = true
+                                userInteractionCount++
+                            }
+                    ) {
+                        androidx.compose.foundation.layout.Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LockOpen,
+                                contentDescription = "Buka Kunci Layar",
+                                tint = IdlixRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Ketuk untuk Buka Kunci Layar",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
 
                 PlaybackSpeedModalBottomSheet(
                     isVisible = isSpeedPickerVisible,
@@ -609,6 +711,38 @@ fun MobilePlayerView(
                     },
                     onDismiss = {
                         isSpeedPickerVisible = false
+                        userInteractionCount++
+                    }
+                )
+
+                PlayerOptionsBottomSheet(
+                    isVisible = isOptionsSheetVisible,
+                    qualityOptions = availableQualities,
+                    isQualityAuto = isQualityAuto,
+                    audioOptions = availableAudioTracks,
+                    isAudioAuto = isAudioAuto,
+                    videoInfo = videoInfo,
+                    currentPositionMs = currentPosMs,
+                    durationMs = durationMs,
+                    onSelectQuality = { option ->
+                        PlayerTrackUtils.selectVideoQuality(exoPlayer, option)
+                        refreshTrackOptions(exoPlayer)
+                        isOptionsSheetVisible = false
+                        userInteractionCount++
+                    },
+                    onSelectAudio = { option ->
+                        PlayerTrackUtils.selectAudioTrack(exoPlayer, option)
+                        refreshTrackOptions(exoPlayer)
+                        isOptionsSheetVisible = false
+                        userInteractionCount++
+                    },
+                    onSeekTo = { targetMs ->
+                        exoPlayer.seekTo(targetMs)
+                        isOptionsSheetVisible = false
+                        userInteractionCount++
+                    },
+                    onDismiss = {
+                        isOptionsSheetVisible = false
                         userInteractionCount++
                     }
                 )

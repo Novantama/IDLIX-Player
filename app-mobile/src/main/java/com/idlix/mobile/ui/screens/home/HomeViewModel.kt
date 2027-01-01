@@ -8,6 +8,7 @@ import com.idlix.data.model.MovieItem
 import com.idlix.data.model.SeriesItem
 import com.idlix.data.model.WatchHistoryItem
 import com.idlix.data.repository.IdlixRepository
+import com.idlix.data.repository.WatchProgressSyncRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -58,6 +59,8 @@ class HomeViewModel(
     }
 
     fun loadData() {
+        val isManualRefresh = _uiState.value.isRefreshing
+        WatchProgressSyncRepository.default.syncFromServerAsync(getApplication(), force = isManualRefresh)
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             if (_uiState.value.bannerMovies.isEmpty()) {

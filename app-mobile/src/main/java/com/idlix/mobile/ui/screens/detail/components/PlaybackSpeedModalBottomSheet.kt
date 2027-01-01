@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -71,7 +73,8 @@ fun PlaybackSpeedModalBottomSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
+                .padding(bottom = 16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -99,6 +102,7 @@ fun PlaybackSpeedModalBottomSheet(
                     PlaybackSpeed.SLOW -> stringResource(R.string.speed_slow)
                     PlaybackSpeed.NORMAL -> stringResource(R.string.speed_normal)
                     PlaybackSpeed.FAST -> stringResource(R.string.speed_fast)
+                    else -> option.shortLabel
                 }
 
                 Row(

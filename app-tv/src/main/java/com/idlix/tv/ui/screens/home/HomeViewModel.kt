@@ -8,6 +8,7 @@ import com.idlix.data.model.MovieItem
 import com.idlix.data.model.SeriesItem
 import com.idlix.data.model.WatchHistoryItem
 import com.idlix.data.repository.IdlixRepository
+import com.idlix.data.repository.WatchProgressSyncRepository
 import com.idlix.tv.channel.TvChannelManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -52,6 +53,7 @@ class HomeViewModel(
     fun loadHomeData() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            WatchProgressSyncRepository.default.syncFromServerAsync(getApplication(), force = false)
             try {
                 coroutineScope {
                     val trendingDeferred = async { repository.getTrendingMovies() }
@@ -98,10 +100,12 @@ class HomeViewModel(
     fun refreshContinueWatching() {
         val unfinished = historyStore.getUnfinishedItems()
         _uiState.value = _uiState.value.copy(continueWatching = unfinished)
+        WatchProgressSyncRepository.default.syncFromServerAsync(getApplication(), force = false)
     }
 
     fun removeFromHistory(contentId: String) {
-        historyStore.removeItem(contentId)
+        val itemType = historyStore.getAllHistory().firstOrNull { it.contentId == contentId }?.contentType
+        WatchProgressSyncRepository.default.dismissItem(historyStore, contentId, itemType)
         refreshContinueWatching()
     }
 

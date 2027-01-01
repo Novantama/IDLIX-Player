@@ -15,6 +15,9 @@ export interface ResolvedPlaybackResult {
   videoId: string;
   viewerTier?: string;
   maxHeight?: number;
+  renewalToken?: string;
+  progressToken?: string;
+  playbackSessionId?: string;
 }
 
 export class IdlixScraperEngine {
@@ -516,6 +519,42 @@ export class IdlixScraperEngine {
     });
   }
 
+  public async getWatchProgress(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/watch-progress', {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getItemWatchProgress(contentType: string, contentId: string): Promise<{ status: number; data: any }> {
+    return this.executeFetch(`/api/watch-progress/${encodeURIComponent(contentType)}/${encodeURIComponent(contentId)}`, {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async updateWatchProgress(body: any): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/watch-progress', {
+      method: 'PATCH',
+      body,
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async dismissWatchProgress(contentType: string, contentId: string): Promise<{ status: number; data: any }> {
+    return this.executeFetch(`/api/watch-progress/${encodeURIComponent(contentType)}/${encodeURIComponent(contentId)}`, {
+      method: 'DELETE',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async clearWatchHistory(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/auth/me/watch-history', {
+      method: 'DELETE',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
   public getAuthStatus() {
     return {
       success: true,
@@ -543,7 +582,7 @@ export class IdlixScraperEngine {
   public async executeFetch<T = any>(
     endpoint: string,
     options: {
-      method?: 'GET' | 'POST';
+      method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
       body?: any;
       headers?: Record<string, string>;
       timeoutMs?: number;
@@ -947,6 +986,9 @@ export class IdlixScraperEngine {
       videoId: claimRes.videoId || '',
       viewerTier: claimRes.viewerTier || 'guest',
       maxHeight: claimRes.maxHeight || 720,
+      renewalToken: claimRes.renewalToken || '',
+      progressToken: claimRes.progressToken || '',
+      playbackSessionId: claimRes.playbackSessionId || '',
     };
   }
 

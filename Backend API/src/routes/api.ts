@@ -1152,6 +1152,42 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
   fastify.post('/auth/sessions/logout-others', handleAuthLogoutOthers);
 
   // ==========================================
+  // Account Watch Progress (Continue Watching) Proxy
+  // ==========================================
+  fastify.get('/api/watch-progress', async (_req, reply) => {
+    const res = await engine.getWatchProgress();
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.get<{ Params: { contentType: string; contentId: string } }>(
+    '/api/watch-progress/:contentType/:contentId',
+    async (req, reply) => {
+      const { contentType, contentId } = req.params;
+      const res = await engine.getItemWatchProgress(contentType, contentId);
+      return reply.status(res.status).send(res.data);
+    }
+  );
+
+  fastify.patch('/api/watch-progress', async (req, reply) => {
+    const res = await engine.updateWatchProgress(req.body || {});
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.delete<{ Params: { contentType: string; contentId: string } }>(
+    '/api/watch-progress/:contentType/:contentId',
+    async (req, reply) => {
+      const { contentType, contentId } = req.params;
+      const res = await engine.dismissWatchProgress(contentType, contentId);
+      return reply.status(res.status).send(res.data);
+    }
+  );
+
+  fastify.delete('/api/auth/me/watch-history', async (_req, reply) => {
+    const res = await engine.clearWatchHistory();
+    return reply.status(res.status).send(res.data);
+  });
+
+  // ==========================================
   // DNS-over-HTTPS (DoH) Settings & Diagnostics
   // ==========================================
   fastify.get('/api/settings/doh', async () => {

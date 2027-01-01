@@ -19,12 +19,14 @@ import com.idlix.data.model.SubdlSubtitle
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.SubdlRepository
+import com.idlix.data.repository.WatchProgressSyncRepository
 import com.idlix.data.util.SubdlTitleCleaner
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +119,8 @@ class DetailViewModel(
     private var currentSlug: String? = null
     private var currentSeasonNumber: Int? = null
     private var currentEpisodeNumber: Int? = null
+    private var activeProgressToken: String = ""
+    private var activePlaybackSessionId: String = ""
 
     private var playbackJob: Job? = null
     private var resolveNextEpisodeJob: Job? = null
@@ -408,6 +412,8 @@ class DetailViewModel(
         currentSlug = slug
         currentSeasonNumber = seasonNumber
         currentEpisodeNumber = episodeNumber
+        activeProgressToken = ""
+        activePlaybackSessionId = ""
 
         val savedPos = historyStore.getSavedPosition(contentId)
 
@@ -454,6 +460,16 @@ class DetailViewModel(
 
             // Completed offline download: play local files without touching the backend.
             val offlineItem = downloadStore.getById(contentId)?.takeIf { it.isPlayableOffline }
+            val remoteResumeDeferred = if (offlineItem == null) {
+                async {
+                    WatchProgressSyncRepository.default.fetchResumePositionMs(
+                        contentType = contentType,
+                        contentId = contentId,
+                        localFallbackMs = savedPos
+                    )
+                }
+            } else null
+
             val result = if (offlineItem != null) {
                 Result.success(offlineItem.toResolvedPlayback())
             } else {
@@ -482,6 +498,25 @@ class DetailViewModel(
             }
 
             result.onSuccess { resolved ->
+                val effectiveInitialPos = if (remoteResumeDeferred != null) {
+                    try {
+                        remoteResumeDeferred.await()
+                    } catch (_: Exception) {
+                        savedPos
+                    }
+                } else {
+                    savedPos
+                }
+                if (effectiveInitialPos != savedPos && effectiveInitialPos > 0L) {
+                    historyStore.applyRemoteResumePosition(
+                        contentId = contentId,
+                        positionMs = effectiveInitialPos,
+                        durationMs = resolved.durationSec * 1000L
+                    )
+                }
+                activeProgressToken = resolved.progressToken
+                activePlaybackSessionId = resolved.playbackSessionId
+
                 val preSelected = _uiState.value.selectedSubtitle
                 val finalSubtitles = if (preSelected != null && resolved.subtitles.none { it.path == preSelected.path }) {
                     listOf(preSelected) + resolved.subtitles
@@ -499,6 +534,7 @@ class DetailViewModel(
                 _uiState.value = _uiState.value.copy(
                     isStreamLoading = false,
                     resolvedStream = finalResolved,
+                    initialPositionMs = effectiveInitialPos,
                     selectedSubtitle = defaultSub,
                     isSubtitleEnabled = defaultSub != null
                 )
@@ -508,6 +544,7 @@ class DetailViewModel(
                     searchSubdlSubtitles()
                 }
             }.onFailure { err ->
+                remoteResumeDeferred?.cancel()
                 _uiState.value = _uiState.value.copy(
                     isStreamLoading = false,
                     streamError = err.localizedMessage ?: "Failed to play stream"
@@ -997,9 +1034,44 @@ class DetailViewModel(
     fun resumeDownload(contentId: String) = OfflineDownloadManager.resumeDownload(getApplication(), contentId)
     fun deleteDownload(contentId: String) = OfflineDownloadManager.cancelAndRemoveDownload(getApplication(), contentId)
 
-    fun saveProgress(currentPosMs: Long, durationMs: Long) {
+    fun downloadAllSeasonEpisodes() {
+        val series = _uiState.value.series ?: return
+        val seasonNum = _uiState.value.selectedSeason?.seasonNumber ?: 1
+        val episodes = _uiState.value.episodes
+        if (episodes.isEmpty()) return
+        val currentDownloads = _uiState.value.downloads
+        for (episode in episodes) {
+            val existing = currentDownloads[episode.id]
+            if (existing != null && (existing.isPlayableOffline || existing.isActive)) continue
+            OfflineDownloadManager.enqueueDownload(
+                context = getApplication(),
+                contentId = episode.id,
+                contentType = "episode",
+                slug = series.slug,
+                title = "${series.title} - S${seasonNum}E${episode.episodeNumber}: ${episode.name}",
+                seriesTitle = series.title,
+                episodeTitle = episode.name,
+                seasonNumber = seasonNum,
+                episodeNumber = episode.episodeNumber,
+                posterUrl = episode.fullStillUrl.ifBlank { series.fullPosterUrl },
+                backdropUrl = series.fullBackdropUrl
+            )
+        }
+    }
+
+    fun saveProgress(currentPosMs: Long, durationMs: Long, forceFlush: Boolean = false) {
         if (currentContentId.isNotBlank() && durationMs > 0) {
             historyStore.updateProgress(currentContentId, currentPosMs, durationMs)
+            WatchProgressSyncRepository.default.reportPlaybackProgress(
+                historyStore = historyStore,
+                contentType = currentContentType,
+                contentId = currentContentId,
+                positionMs = currentPosMs,
+                durationMs = durationMs,
+                progressToken = activeProgressToken,
+                playbackSessionId = activePlaybackSessionId,
+                forceFlush = forceFlush
+            )
         }
     }
 

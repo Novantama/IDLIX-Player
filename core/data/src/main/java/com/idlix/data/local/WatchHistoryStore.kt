@@ -184,6 +184,128 @@ class WatchHistoryStore private constructor(context: Context) {
         removeItem(contentId)
     }
 
+    /**
+     * Merges remote account-synced watch-progress entries with local history.
+     * - Remote items are authoritative for synced entries (positions & order).
+     * - Items in [recentlyPushedIds] keep their fresher local position if already present.
+     * - Local-only items (!syncedToAccount) are preserved.
+     * - Previously synced items absent from [remoteItems] (and not in [recentlyPushedIds]) are removed
+     *   so dismissals made on another device propagate cleanly.
+     */
+    fun mergeRemoteItems(
+        remoteItems: List<WatchHistoryItem>,
+        recentlyPushedIds: Set<String> = emptySet()
+    ) = synchronized(this) {
+        val currentList = loadHistoryFromPrefs()
+        val localById = currentList.associateBy { it.contentId }
+        val remoteIds = HashSet<String>(remoteItems.size)
+        val editor = prefs.edit()
+        val merged = mutableListOf<WatchHistoryItem>()
+
+        for (remote in remoteItems) {
+            if (remote.contentId.isBlank()) continue
+            remoteIds.add(remote.contentId)
+            val local = localById[remote.contentId]
+            val keepLocalPos = local != null && remote.contentId in recentlyPushedIds
+            val effectivePos = if (keepLocalPos) local!!.positionMs else remote.positionMs
+            val effectiveDur = if (keepLocalPos && local!!.durationMs > 0L) local.durationMs else remote.durationMs
+            val effectiveTime = if (keepLocalPos) {
+                maxOf(local!!.lastWatchedTime, remote.lastWatchedTime)
+            } else {
+                remote.lastWatchedTime
+            }
+
+            val mergedItem = remote.copy(
+                title = remote.title.ifBlank { local?.title.orEmpty() },
+                posterUrl = remote.posterUrl?.takeIf { it.isNotBlank() } ?: local?.posterUrl?.takeIf { it.isNotBlank() },
+                backdropUrl = remote.backdropUrl?.takeIf { it.isNotBlank() } ?: local?.backdropUrl?.takeIf { it.isNotBlank() },
+                slug = remote.slug?.takeIf { it.isNotBlank() } ?: local?.slug?.takeIf { it.isNotBlank() },
+                episodeTitle = remote.episodeTitle?.takeIf { it.isNotBlank() } ?: local?.episodeTitle?.takeIf { it.isNotBlank() },
+                seasonNumber = remote.seasonNumber ?: local?.seasonNumber,
+                episodeNumber = remote.episodeNumber ?: local?.episodeNumber,
+                positionMs = effectivePos,
+                durationMs = effectiveDur,
+                lastWatchedTime = effectiveTime,
+                syncedToAccount = true
+            )
+            merged.add(mergedItem)
+
+            editor.putLong("${mergedItem.contentId}_pos", mergedItem.positionMs)
+            editor.putLong("${mergedItem.contentId}_dur", mergedItem.durationMs)
+            editor.putLong("${mergedItem.contentId}_time", mergedItem.lastWatchedTime)
+        }
+
+        for (local in currentList) {
+            if (local.contentId in remoteIds) continue
+            if (!local.syncedToAccount || local.contentId in recentlyPushedIds) {
+                merged.add(local)
+            } else {
+                editor.remove("${local.contentId}_pos")
+                    .remove("${local.contentId}_dur")
+                    .remove("${local.contentId}_time")
+            }
+        }
+
+        editor.apply()
+        val sorted = merged.sortedByDescending { it.lastWatchedTime }.take(60)
+        saveHistoryToPrefs(sorted)
+    }
+
+    /**
+     * Updates cached resume position from single-item remote lookup without overwriting metadata.
+     */
+    fun applyRemoteResumePosition(contentId: String, positionMs: Long, durationMs: Long) = synchronized(this) {
+        if (contentId.isBlank()) return@synchronized
+        val now = System.currentTimeMillis()
+        prefs.edit()
+            .putLong("${contentId}_pos", positionMs)
+            .putLong("${contentId}_dur", durationMs)
+            .putLong("${contentId}_time", now)
+            .apply()
+
+        val currentList = loadHistoryFromPrefs().toMutableList()
+        val index = currentList.indexOfFirst { it.contentId == contentId }
+        if (index >= 0) {
+            val old = currentList[index]
+            currentList[index] = old.copy(
+                positionMs = positionMs,
+                durationMs = if (durationMs > 0L) durationMs else old.durationMs,
+                lastWatchedTime = now,
+                syncedToAccount = true
+            )
+            saveHistoryToPrefs(currentList)
+        }
+    }
+
+    /**
+     * Marks a local history entry as successfully synced to the user's IDLIX account.
+     */
+    fun markSynced(contentId: String) = synchronized(this) {
+        val currentList = loadHistoryFromPrefs().toMutableList()
+        val index = currentList.indexOfFirst { it.contentId == contentId }
+        if (index >= 0 && !currentList[index].syncedToAccount) {
+            currentList[index] = currentList[index].copy(syncedToAccount = true)
+            saveHistoryToPrefs(currentList)
+        }
+    }
+
+    /**
+     * Removes account-synced items on logout while keeping guest/local-only entries.
+     */
+    fun clearSyncedItems() = synchronized(this) {
+        val currentList = loadHistoryFromPrefs()
+        val (synced, localOnly) = currentList.partition { it.syncedToAccount }
+        if (synced.isEmpty()) return@synchronized
+        val editor = prefs.edit()
+        for (item in synced) {
+            editor.remove("${item.contentId}_pos")
+                .remove("${item.contentId}_dur")
+                .remove("${item.contentId}_time")
+        }
+        editor.apply()
+        saveHistoryToPrefs(localOnly)
+    }
+
     companion object {
         @Volatile
         private var INSTANCE: WatchHistoryStore? = null

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
 import com.idlix.data.model.WatchHistoryItem
+import com.idlix.data.repository.WatchProgressSyncRepository
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
@@ -37,6 +38,7 @@ class LibraryViewModel(
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
     init {
+        WatchProgressSyncRepository.default.syncFromServerAsync(getApplication(), force = true)
         viewModelScope.launch {
             historyStore.historyFlow.collect { items ->
                 _uiState.value = _uiState.value.copy(historyItems = items)
@@ -58,11 +60,12 @@ class LibraryViewModel(
     }
 
     fun removeItem(contentId: String) {
-        historyStore.removeItem(contentId)
+        val itemType = historyStore.getAllHistory().firstOrNull { it.contentId == contentId }?.contentType
+        WatchProgressSyncRepository.default.dismissItem(historyStore, contentId, itemType)
     }
 
     fun clearAll() {
-        historyStore.clearAll()
+        WatchProgressSyncRepository.default.clearAllHistory(historyStore)
     }
 
     fun pauseDownload(contentId: String) {
@@ -79,5 +82,13 @@ class LibraryViewModel(
 
     fun clearAllDownloads() {
         OfflineDownloadManager.clearAllDownloads(getApplication())
+    }
+
+    fun pauseAllDownloads() {
+        OfflineDownloadManager.pauseAllDownloads(getApplication())
+    }
+
+    fun resumeAllDownloads() {
+        OfflineDownloadManager.resumeAllDownloads(getApplication())
     }
 }

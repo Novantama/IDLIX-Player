@@ -16,10 +16,16 @@ import com.idlix.data.model.RevokeSessionRequest
 import com.idlix.data.model.SearchResponse
 import com.idlix.data.model.SeriesDetail
 import com.idlix.data.model.SeriesListResponse
+import com.idlix.data.model.WatchProgressListResponse
+import com.idlix.data.model.WatchProgressSingleResponse
+import com.idlix.data.model.WatchProgressUpdateRequest
+import com.idlix.data.model.WatchProgressUpdateResponse
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -122,4 +128,27 @@ interface IdlixApiService {
 
     @POST("api/auth/sessions/logout-others")
     suspend fun logoutOtherSessions(): Response<Unit>
+
+    @GET("api/watch-progress")
+    suspend fun getWatchProgress(): Response<WatchProgressListResponse>
+
+    @GET("api/watch-progress/{contentType}/{contentId}")
+    suspend fun getItemWatchProgress(
+        @Path("contentType") contentType: String,
+        @Path("contentId") contentId: String
+    ): Response<WatchProgressSingleResponse>
+
+    @PATCH("api/watch-progress")
+    suspend fun updateWatchProgress(
+        @Body request: WatchProgressUpdateRequest
+    ): Response<WatchProgressUpdateResponse>
+
+    @DELETE("api/watch-progress/{contentType}/{contentId}")
+    suspend fun dismissWatchProgress(
+        @Path("contentType") contentType: String,
+        @Path("contentId") contentId: String
+    ): Response<Unit>
+
+    @DELETE("api/auth/me/watch-history")
+    suspend fun clearWatchHistory(): Response<Unit>
 }

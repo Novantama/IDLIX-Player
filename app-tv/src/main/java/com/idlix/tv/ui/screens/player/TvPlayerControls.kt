@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +90,7 @@ fun TvPlayerControls(
     onToggleSubtitle: () -> Unit,
     onOpenSubtitlePicker: () -> Unit,
     onOpenSpeedPicker: () -> Unit = {},
+    onOpenPlayerOptions: () -> Unit = {},
     onScrubbingChanged: ((Boolean) -> Unit)? = null,
     onUserInteraction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -558,6 +560,46 @@ fun TvPlayerControls(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = playbackSpeed.shortLabel,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // Player Options (Quality, Audio, Seek to Time, Info) Button
+                        Button(
+                            onClick = {
+                                onOpenPlayerOptions()
+                                onUserInteraction?.invoke()
+                            },
+                            colors = ButtonDefaults.colors(
+                                containerColor = NetflixDarkCard,
+                                contentColor = NetflixWhite,
+                                focusedContainerColor = NetflixWhite,
+                                focusedContentColor = Color.Black
+                            ),
+                            shape = ButtonDefaults.shape(shape = RoundedCornerShape(8.dp)),
+                            scale = ButtonDefaults.scale(focusedScale = 1.08f),
+                            border = ButtonDefaults.border(
+                                focusedBorder = Border(BorderStroke(2.dp, NetflixWhite))
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .height(44.dp)
+                                .focusProperties { up = seekBarFocusRequester }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Opsi Pemutar",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Opsi",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -48,6 +49,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -280,7 +282,7 @@ fun DetailScreen(
                     onPlayNextEpisode = { viewModel.playNextEpisode() },
                     onDismissNextEpisode = { viewModel.dismissNextEpisode() },
                     onRetryPlayback = { viewModel.retryPlayback() },
-                    onSaveProgress = { pos, dur -> viewModel.saveProgress(pos, dur) },
+                    onSaveProgress = { pos, dur, forceFlush -> viewModel.saveProgress(pos, dur, forceFlush) },
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -643,12 +645,44 @@ fun DetailScreen(
                                         color = Color.White.copy(alpha = 0.1f)
                                     )
 
-                                    Text(
-                                        text = stringResource(R.string.episodes),
-                                        color = TextWhite,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.episodes),
+                                            color = TextWhite,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (uiState.episodes.isNotEmpty()) {
+                                            val allDone = uiState.episodes.all { ep ->
+                                                uiState.downloads[ep.id]?.isPlayableOffline == true
+                                            }
+                                            TextButton(
+                                                onClick = { viewModel.downloadAllSeasonEpisodes() },
+                                                enabled = !allDone
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Download,
+                                                    contentDescription = null,
+                                                    tint = if (allDone) TextMuted else IdlixRed,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = if (allDone) "Season Terunduh" else "Unduh Season (${uiState.episodes.size})",
+                                                    color = if (allDone) TextMuted else IdlixRed,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.height(8.dp))
 
                                     // Season Chips Row

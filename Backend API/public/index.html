@@ -2966,8 +2966,121 @@
     }
 
     function removeWatchHistory(contentId) {
+      const existing = findHistoryItem(contentId);
       const list = loadWatchHistory().filter((it) => String(it.contentId) !== String(contentId));
       saveWatchHistory(list);
+      if (existing && (existing.contentType === 'movie' || existing.contentType === 'episode')) {
+        fetch(`/api/watch-progress/${encodeURIComponent(existing.contentType)}/${encodeURIComponent(contentId)}`, {
+          method: 'DELETE'
+        }).catch(() => {});
+      }
+    }
+
+    function normalizeTmdbImage(raw, size = 'w780') {
+      if (!raw) return '';
+      if (/^https?:\/\//i.test(raw)) return raw;
+      return `https://image.tmdb.org/t/p/${size}${raw.startsWith('/') ? '' : '/'}${raw}`;
+    }
+
+    async function syncWatchProgressFromServer() {
+      try {
+        const res = await fetch('/api/watch-progress');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data?.items)) return;
+
+        const baseTime = Date.now();
+        const remoteItems = data.items
+          .filter((it) => it && it.id)
+          .map((it, idx) => {
+            const isEp = String(it.contentType || '').toLowerCase() === 'episode';
+            const seasonNum = isEp ? it.season?.seasonNumber || null : null;
+            const epNum = isEp ? it.episodeNumber || null : null;
+            return {
+              contentType: isEp ? 'episode' : 'movie',
+              contentId: String(it.id),
+              title: isEp ? (it.series?.title || it.title || 'Untitled') : (it.title || 'Untitled'),
+              posterUrl: normalizeTmdbImage(isEp ? (it.series?.posterPath || it.stillPath || it.posterPath) : it.posterPath, 'w342'),
+              backdropUrl: normalizeTmdbImage(isEp ? (it.stillPath || it.series?.backdropPath || it.backdropPath) : (it.backdropPath || it.posterPath), 'w780'),
+              slug: isEp ? (it.series?.slug || it.slug || '') : (it.slug || ''),
+              seasonNumber: seasonNum,
+              episodeNumber: epNum,
+              episodeTitle: isEp ? (it.title || '') : '',
+              positionSec: Math.max(0, Number(it.progress) || 0),
+              durationSec: Math.max(0, Number(it.duration) || 0),
+              updatedAt: baseTime - idx * 1000,
+              syncedToAccount: true
+            };
+          });
+
+        const localOnly = loadWatchHistory().filter((it) => !it.syncedToAccount && !remoteItems.some((r) => String(r.contentId) === String(it.contentId)));
+        const merged = [...remoteItems, ...localOnly].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        saveWatchHistory(merged);
+        if (state.currentView === 'home') refreshHomeContinueLane();
+        if (state.currentView === 'continue') renderContinueView();
+      } catch (_) {}
+    }
+
+    const remoteProgressState = {
+      progressToken: '',
+      playbackSessionId: '',
+      sequence: 0,
+      watchedSeconds: 0,
+      lastTickMs: 0,
+      lastPushMs: 0,
+      lastPushedSec: -1
+    };
+
+    function resetRemoteProgressTracker(progressToken = '', playbackSessionId = '') {
+      remoteProgressState.progressToken = progressToken || '';
+      remoteProgressState.playbackSessionId = playbackSessionId || '';
+      remoteProgressState.sequence = 0;
+      remoteProgressState.watchedSeconds = 0;
+      remoteProgressState.lastTickMs = Date.now();
+      remoteProgressState.lastPushMs = 0;
+      remoteProgressState.lastPushedSec = -1;
+    }
+
+    function pushRemoteWatchProgress(posSec, durSec, forceFlush = false) {
+      if (!state.currentMeta || !remoteProgressState.progressToken || !remoteProgressState.playbackSessionId) return;
+      const contentType = state.currentMeta.contentType;
+      const contentId = String(state.currentMeta.contentId || '');
+      if ((contentType !== 'movie' && contentType !== 'episode') || !contentId) return;
+      if (remoteProgressState.progressToken.length < 80 || remoteProgressState.progressToken.length > 2048) return;
+
+      const duration = Math.floor(Number(durSec) || 0);
+      if (duration < 1 || duration > 86400) return;
+      const progress = Math.max(0, Math.min(duration, Math.floor(Number(posSec) || 0)));
+
+      const now = Date.now();
+      if (remoteProgressState.lastTickMs > 0 && now > remoteProgressState.lastTickMs) {
+        const delta = Math.max(0, Math.min(10, Math.floor((now - remoteProgressState.lastTickMs) / 1000)));
+        remoteProgressState.watchedSeconds = Math.min(86400, remoteProgressState.watchedSeconds + delta);
+      }
+      remoteProgressState.lastTickMs = now;
+
+      if (!forceFlush && remoteProgressState.sequence > 0 && now - remoteProgressState.lastPushMs < 15000) return;
+      if (remoteProgressState.sequence > 0 && progress === remoteProgressState.lastPushedSec) return;
+
+      remoteProgressState.sequence += 1;
+      remoteProgressState.lastPushMs = now;
+      remoteProgressState.lastPushedSec = progress;
+
+      fetch('/api/watch-progress', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: forceFlush,
+        body: JSON.stringify({
+          contentType,
+          contentId,
+          progress,
+          duration,
+          progressToken: remoteProgressState.progressToken,
+          playbackSessionId: remoteProgressState.playbackSessionId,
+          sequence: remoteProgressState.sequence,
+          watchedSeconds: remoteProgressState.watchedSeconds
+        })
+      }).catch(() => {});
     }
 
     function loadMyList() {
@@ -3290,6 +3403,7 @@
         loadSeriesView();
       } else if (viewName === 'continue') {
         renderContinueView();
+        syncWatchProgressFromServer();
       } else if (viewName === 'search') {
         setTimeout(() => document.getElementById('searchInput')?.focus(), 50);
       } else if (viewName === 'settings') {
@@ -4244,7 +4358,7 @@
       selectSubtitleTrack(targetIdx);
     }
 
-    function persistCurrentProgress() {
+    function persistCurrentProgress(forceFlush = false) {
       if (!state.currentMeta || !videoEl) return;
       const pos = Number(videoEl.currentTime) || 0;
       const dur = Number(videoEl.duration) || 0;
@@ -4262,9 +4376,12 @@
         positionSec: Math.floor(pos),
         durationSec: Math.floor(dur)
       });
+      pushRemoteWatchProgress(pos, dur, forceFlush);
     }
 
     function resetVideoElement() {
+      try { persistCurrentProgress(true); } catch (_) {}
+      resetRemoteProgressTracker('', '');
       clearTimeout(state.streamLoadTimer);
       state.streamLoadTimer = null;
       clearInterval(state.historySaveTimer);
@@ -4367,6 +4484,7 @@
         }
 
         state.currentStreamUrl = data.hlsMasterUrl;
+        resetRemoteProgressTracker(data.progressToken || '', data.playbackSessionId || '');
         const proxiedHlsUrl = `/api/proxy/hls?url=${encodeURIComponent(data.hlsMasterUrl)}`;
         loadingStatusText.textContent = 'Memuat video stream...';
 
@@ -5438,6 +5556,7 @@
     initEventListeners();
     renderSettingsControls();
     loadHomeView();
+    syncWatchProgressFromServer();
   </script>
 </body>
 </html>

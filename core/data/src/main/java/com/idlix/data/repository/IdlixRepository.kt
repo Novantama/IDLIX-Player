@@ -532,7 +532,10 @@ class IdlixRepository(
                     durationSec = claimRes.durationSec,
                     videoId = claimRes.videoId,
                     viewerTier = claimRes.viewerTier,
-                    maxHeight = claimRes.maxHeight
+                    maxHeight = claimRes.maxHeight,
+                    renewalToken = claimRes.renewalToken,
+                    progressToken = claimRes.progressToken,
+                    playbackSessionId = claimRes.playbackSessionId
                 )
             )
         } catch (e: CancellationException) {

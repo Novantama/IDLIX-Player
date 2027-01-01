@@ -160,6 +160,40 @@ object OfflineDownloadManager {
         store.clearAllAndDeleteFiles()
     }
 
+    fun pauseAllDownloads(context: Context) {
+        val appContext = context.applicationContext
+        activeJobs.values.forEach { it.cancel() }
+        activeJobs.clear()
+        val store = OfflineDownloadStore.getInstance(appContext)
+        store.getAll().forEach { item ->
+            if (item.isActive || item.status == DownloadStatus.QUEUED) {
+                store.update(item.contentId) {
+                    it.copy(status = DownloadStatus.PAUSED, errorMessage = null)
+                }
+            }
+        }
+    }
+
+    fun resumeAllDownloads(context: Context) {
+        val appContext = context.applicationContext
+        val store = OfflineDownloadStore.getInstance(appContext)
+        val toResume = store.getAll().filter {
+            it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED
+        }
+        if (toResume.isEmpty()) return
+        toResume.forEach { item ->
+            store.update(item.contentId) {
+                it.copy(status = DownloadStatus.QUEUED, errorMessage = null)
+            }
+        }
+        OfflineDownloadService.start(appContext)
+        toResume.forEach { item ->
+            if (activeJobs[item.contentId]?.isActive != true) {
+                startJobForItem(appContext, item.contentId)
+            }
+        }
+    }
+
     fun hasActiveJobs(): Boolean {
         return activeJobs.values.any { it.isActive }
     }

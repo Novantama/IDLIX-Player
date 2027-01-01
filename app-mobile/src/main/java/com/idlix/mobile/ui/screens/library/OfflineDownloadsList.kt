@@ -23,14 +23,22 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +55,12 @@ import com.idlix.mobile.ui.theme.SurfaceDark
 import com.idlix.mobile.ui.theme.TextMuted
 import com.idlix.mobile.ui.theme.TextWhite
 
+private enum class DownloadFilterTab(val label: String) {
+    ALL("Semua"),
+    ACTIVE("Aktif"),
+    COMPLETED("Selesai")
+}
+
 @Composable
 fun OfflineDownloadsList(
     items: List<OfflineDownloadItem>,
@@ -54,7 +68,9 @@ fun OfflineDownloadsList(
     onPlay: (OfflineDownloadItem) -> Unit,
     onPause: (OfflineDownloadItem) -> Unit,
     onResume: (OfflineDownloadItem) -> Unit,
-    onDelete: (OfflineDownloadItem) -> Unit
+    onDelete: (OfflineDownloadItem) -> Unit,
+    onPauseAll: () -> Unit = {},
+    onResumeAll: () -> Unit = {}
 ) {
     if (items.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -67,24 +83,119 @@ fun OfflineDownloadsList(
         return
     }
 
+    var selectedFilter by remember { mutableStateOf(DownloadFilterTab.ALL) }
+    val activeItems = items.filter { !it.isPlayableOffline }
+    val completedItems = items.filter { it.isPlayableOffline }
+    val hasRunning = items.any { it.isActive || it.status == DownloadStatus.QUEUED }
+    val hasPausedOrFailed = items.any { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED }
+
+    val visibleItems = when (selectedFilter) {
+        DownloadFilterTab.ALL -> items
+        DownloadFilterTab.ACTIVE -> activeItems
+        DownloadFilterTab.COMPLETED -> completedItems
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         item {
-            Text(
-                text = stringResource(
-                    R.string.download_storage_summary,
-                    items.size,
-                    OfflineDownloadItem.formatBytes(totalStorageBytes)
-                ),
-                color = TextMuted,
-                fontSize = 12.sp
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(
+                        R.string.download_storage_summary,
+                        items.size,
+                        OfflineDownloadItem.formatBytes(totalStorageBytes)
+                    ),
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
+
+                // Filter chips + Pause/Resume All controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DownloadFilterTab.entries.forEach { tab ->
+                        val count = when (tab) {
+                            DownloadFilterTab.ALL -> items.size
+                            DownloadFilterTab.ACTIVE -> activeItems.size
+                            DownloadFilterTab.COMPLETED -> completedItems.size
+                        }
+                        val selected = selectedFilter == tab
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedFilter = tab },
+                            label = {
+                                Text(
+                                    text = "${tab.label} ($count)",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = IdlixRed,
+                                selectedLabelColor = Color.White,
+                                containerColor = Color.White.copy(alpha = 0.08f),
+                                labelColor = TextMuted
+                            ),
+                            border = null
+                        )
+                    }
+                }
+
+                if (hasRunning || hasPausedOrFailed) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (hasRunning) {
+                            OutlinedButton(
+                                onClick = onPauseAll,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Icon(Icons.Default.Pause, contentDescription = null, tint = TextWhite, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Jeda Semua", color = TextWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            }
+                        }
+                        if (hasPausedOrFailed) {
+                            OutlinedButton(
+                                onClick = onResumeAll,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, tint = IdlixRed, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Lanjutkan Semua", color = TextWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
         }
-        items(items, key = { it.contentId }) { item ->
-            DownloadRow(item, onPlay, onPause, onResume, onDelete)
+
+        if (visibleItems.isEmpty()) {
+            item {
+                Text(
+                    text = if (selectedFilter == DownloadFilterTab.ACTIVE) "Tidak ada unduhan aktif." else "Belum ada unduhan yang selesai.",
+                    color = TextMuted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            }
+        } else {
+            items(visibleItems, key = { it.contentId }) { item ->
+                DownloadRow(item, onPlay, onPause, onResume, onDelete)
+            }
         }
     }
 }
@@ -122,7 +233,7 @@ private fun DownloadRow(
                 LinearProgressIndicator(
                     progress = { item.progressPercent / 100f },
                     color = IdlixRed,
-                    trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+                    trackColor = Color.White.copy(alpha = 0.12f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

@@ -35,10 +35,12 @@ import androidx.compose.material.icons.filled.ClosedCaptionDisabled
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -96,6 +98,8 @@ fun MobilePlayerOverlay(
     onToggleFullscreen: () -> Unit,
     onOpenSubtitlePicker: () -> Unit,
     onOpenSpeedPicker: () -> Unit = {},
+    onLockScreen: () -> Unit = {},
+    onOpenPlayerOptions: () -> Unit = {},
     onBackClick: () -> Unit,
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
@@ -176,6 +180,30 @@ fun MobilePlayerOverlay(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+
+                    // Screen Lock button
+                    IconButton(
+                        onClick = onLockScreen,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Kunci Layar",
+                            tint = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+
+                    // Player Options (Quality, Audio, Seek to Time, Info)
+                    IconButton(
+                        onClick = onOpenPlayerOptions,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = "Opsi Pemutar",
+                            tint = Color.White.copy(alpha = 0.85f)
+                        )
                     }
 
                     // CC Subtitle button

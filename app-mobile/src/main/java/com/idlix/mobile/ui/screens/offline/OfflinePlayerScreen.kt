@@ -97,7 +97,7 @@ fun OfflinePlayerScreen(
             onPlayNextEpisode = {},
             onDismissNextEpisode = {},
             onRetryPlayback = {},
-            onSaveProgress = { pos, dur ->
+            onSaveProgress = { pos, dur, _ ->
                 if (dur > 0) historyStore.updateProgress(contentId, pos, dur)
             },
             modifier = Modifier.fillMaxSize()

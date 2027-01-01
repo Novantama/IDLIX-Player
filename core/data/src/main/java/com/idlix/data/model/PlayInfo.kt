@@ -107,5 +107,8 @@ data class ResolvedPlayback(
     val durationSec: Long = 0L,
     val videoId: String = "",
     val viewerTier: String = "guest",
-    val maxHeight: Int = 720
+    val maxHeight: Int = 720,
+    val renewalToken: String = "",
+    val progressToken: String = "",
+    val playbackSessionId: String = ""
 )

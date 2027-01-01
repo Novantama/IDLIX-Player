@@ -165,7 +165,9 @@ fun LibraryScreen(
                 onPlay = { onPlayOffline(it.contentId) },
                 onPause = { viewModel.pauseDownload(it.contentId) },
                 onResume = { viewModel.resumeDownload(it.contentId) },
-                onDelete = { viewModel.removeDownload(it.contentId) }
+                onDelete = { viewModel.removeDownload(it.contentId) },
+                onPauseAll = { viewModel.pauseAllDownloads() },
+                onResumeAll = { viewModel.resumeAllDownloads() }
             )
         } else if (uiState.historyItems.isEmpty()) {
             Box(
