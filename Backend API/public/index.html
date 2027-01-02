@@ -132,9 +132,8 @@
       transition: opacity 0.2s ease;
     }
 
-    .nav-rail:not(.expanded):hover ~ .rail-scrim,
-    .nav-rail:not(.expanded):focus-within ~ .rail-scrim {
-      opacity: 1;
+    .rail-scrim {
+      display: none;
     }
 
     .nav-rail {
@@ -302,6 +301,8 @@
       transition: padding-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    .nav-rail:hover ~ .main-viewport,
+    .nav-rail:focus-within ~ .main-viewport,
     .nav-rail.expanded ~ .main-viewport {
       padding-left: var(--rail-expanded);
     }
@@ -2212,6 +2213,8 @@
       }
 
       .main-viewport,
+      .nav-rail:hover ~ .main-viewport,
+      .nav-rail:focus-within ~ .main-viewport,
       .nav-rail.expanded ~ .main-viewport {
         padding-left: 0;
         padding-bottom: 68px;
@@ -6328,13 +6331,20 @@
     function initEventListeners() {
       // Navigation Rail
       document.querySelectorAll('.rail-item[data-nav]').forEach((btn) => {
-        btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+        btn.addEventListener('click', (e) => {
+          navigateTo(btn.dataset.nav);
+          if (e.detail > 0) btn.blur();
+        });
       });
-      document.getElementById('railBrandBtn').addEventListener('click', () => navigateTo('home'));
-      document.getElementById('railToggleBtn').addEventListener('click', () => {
+      document.getElementById('railBrandBtn').addEventListener('click', (e) => {
+        navigateTo('home');
+        if (e.detail > 0) e.currentTarget.blur();
+      });
+      document.getElementById('railToggleBtn').addEventListener('click', (e) => {
         const navRail = document.getElementById('navRail');
         const nextPinned = !navRail.classList.contains('expanded');
         applyRailPinnedState(nextPinned);
+        if (e.detail > 0) e.currentTarget.blur();
       });
       document.getElementById('navNotifBtn')?.addEventListener('click', openNotificationsDialog);
       document.getElementById('railInstallPwaBtn')?.addEventListener('click', triggerPwaInstall);
@@ -6721,7 +6731,7 @@
 
       playerStage.addEventListener('mousemove', showControls);
       playerStage.addEventListener('click', (e) => {
-        if (e.target === videoEl || e.target === playerStage) {
+        if (e.target === videoEl || e.target === playerStage || e.target === document.getElementById('playerControls')) {
           if (videoEl.paused) videoEl.play().catch(() => {});
           else videoEl.pause();
           showControls();
