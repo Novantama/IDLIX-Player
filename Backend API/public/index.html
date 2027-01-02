@@ -132,9 +132,8 @@
       transition: opacity 0.2s ease;
     }
 
-    .nav-rail:hover ~ .rail-scrim,
-    .nav-rail:focus-within ~ .rail-scrim,
-    .nav-rail.expanded ~ .rail-scrim {
+    .nav-rail:not(.expanded):hover ~ .rail-scrim,
+    .nav-rail:not(.expanded):focus-within ~ .rail-scrim {
       opacity: 1;
     }
 
@@ -295,11 +294,16 @@
       border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    /* Main Content Container — fixed left padding avoids reflow */
+    /* Main Content Container — shifts smoothly when rail is pinned */
     .main-viewport {
       padding-left: var(--rail-collapsed);
       min-height: 100vh;
       width: 100%;
+      transition: padding-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-rail.expanded ~ .main-viewport {
+      padding-left: var(--rail-expanded);
     }
 
     .view-panel {
@@ -1572,6 +1576,18 @@
       user-select: none;
     }
 
+    dialog#playerDialog:fullscreen,
+    dialog#playerDialog:-webkit-full-screen,
+    .player-stage:fullscreen,
+    .player-stage:-webkit-full-screen {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      margin: 0 !important;
+      border: none !important;
+    }
+
     .player-stage.controls-hidden {
       cursor: none;
     }
@@ -1583,6 +1599,14 @@
       display: block;
       outline: none;
       background: transparent;
+    }
+
+    #videoElement::cue {
+      opacity: 0 !important;
+      color: transparent !important;
+      background: transparent !important;
+      text-shadow: none !important;
+      visibility: hidden !important;
     }
 
     /* Custom TV Subtitle Overlay */
@@ -2187,7 +2211,8 @@
         border-radius: 0 0 3px 3px;
       }
 
-      .main-viewport {
+      .main-viewport,
+      .nav-rail.expanded ~ .main-viewport {
         padding-left: 0;
         padding-bottom: 68px;
       }
@@ -3151,6 +3176,7 @@
     const HISTORY_KEY = 'idlix_web_watch_history_v1';
     const MY_LIST_KEY = 'idlix_web_my_list_v1';
     const APPEARANCE_KEY = 'idlix_web_player_appearance_v1';
+    const RAIL_PINNED_KEY = 'idlix_web_rail_pinned_v1';
     const QUICK_SEARCHES = ['Batman', 'Spider-Man', 'Action', 'Korea', 'Horror', 'Comedy', 'Anime', 'Romance'];
     const GENRE_FILTERS = [
       { slug: '', label: 'Semua' },
@@ -5194,6 +5220,17 @@
       state.activeCueHandler = null;
     }
 
+    function enforceHiddenTextTrackModes() {
+      const tracks = videoEl.textTracks;
+      if (!tracks) return;
+      for (let i = 0; i < tracks.length; i++) {
+        const desired = i === state.activeSubtitleIdx ? 'hidden' : 'disabled';
+        if (tracks[i].mode !== desired) {
+          tracks[i].mode = desired;
+        }
+      }
+    }
+
     function renderActiveSubtitleCue() {
       subtitleOverlay.innerHTML = '';
       if (!state.activeTrackObj || state.activeSubtitleIdx < 0) return;
@@ -5201,15 +5238,21 @@
       if (!cues || cues.length === 0) return;
 
       const lines = [];
+      const seen = new Set();
       for (let i = 0; i < cues.length; i++) {
-        if (cues[i]?.text) lines.push(cues[i].text);
+        const raw = cues[i]?.text;
+        if (!raw) continue;
+        const clean = raw.replace(/<[^>]+>/g, '').trim();
+        if (!clean || seen.has(clean)) continue;
+        seen.add(clean);
+        lines.push(clean);
       }
       if (lines.length === 0) return;
 
       const sizeObj = SIZE_PRESETS.find((s) => s.id === state.appearance.subtitleSize) || SIZE_PRESETS[1];
       const div = document.createElement('div');
       div.className = 'subtitle-cue';
-      div.textContent = lines.join('\n').replace(/<[^>]+>/g, '');
+      div.textContent = lines.join('\n');
       div.style.color = state.appearance.subtitleTextColor;
       div.style.background = state.appearance.subtitleBoxColor;
       div.style.fontSize = `${sizeObj.px}px`;
@@ -5223,9 +5266,7 @@
       state.activeSubtitleIdx = idx;
       const tracks = videoEl.textTracks;
       if (tracks) {
-        for (let i = 0; i < tracks.length; i++) {
-          tracks[i].mode = i === idx ? 'hidden' : 'disabled';
-        }
+        enforceHiddenTextTrackModes();
         if (idx >= 0 && tracks[idx]) {
           state.activeTrackObj = tracks[idx];
           state.activeCueHandler = renderActiveSubtitleCue;
@@ -5234,6 +5275,105 @@
       }
       renderActiveSubtitleCue();
       updateSubtitleButtonLabel();
+    }
+
+    const ENTER_FS_SVG = '<path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>';
+    const EXIT_FS_SVG = '<path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>';
+
+    function getFullscreenElement() {
+      return (
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement ||
+        (videoEl.webkitDisplayingFullscreen ? videoEl : null)
+      );
+    }
+
+    async function exitPlayerFullscreen() {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          await document.webkitExitFullscreen();
+        } else if (document.mozFullScreenElement && document.mozCancelFullScreen) {
+          await document.mozCancelFullScreen();
+        } else if (document.msFullscreenElement && document.msExitFullscreen) {
+          await document.msExitFullscreen();
+        } else if (videoEl.webkitDisplayingFullscreen && videoEl.webkitExitFullscreen) {
+          videoEl.webkitExitFullscreen();
+        }
+      } catch (_) {}
+    }
+
+    async function togglePlayerFullscreen() {
+      if (getFullscreenElement()) {
+        await exitPlayerFullscreen();
+        updateFullscreenButtonIcon();
+        return;
+      }
+
+      const candidates = [playerDialog, playerStage, document.documentElement];
+      for (const el of candidates) {
+        if (!el) continue;
+        try {
+          if (typeof el.requestFullscreen === 'function') {
+            await el.requestFullscreen();
+            updateFullscreenButtonIcon();
+            return;
+          }
+          if (typeof el.webkitRequestFullscreen === 'function') {
+            await el.webkitRequestFullscreen();
+            updateFullscreenButtonIcon();
+            return;
+          }
+          if (typeof el.mozRequestFullScreen === 'function') {
+            await el.mozRequestFullScreen();
+            updateFullscreenButtonIcon();
+            return;
+          }
+          if (typeof el.msRequestFullscreen === 'function') {
+            await el.msRequestFullscreen();
+            updateFullscreenButtonIcon();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      if (typeof videoEl.webkitEnterFullscreen === 'function') {
+        try {
+          videoEl.webkitEnterFullscreen();
+          updateFullscreenButtonIcon();
+          return;
+        } catch (_) {}
+      }
+
+      showToast('Layar penuh tidak didukung atau diblokir oleh browser ini.');
+    }
+
+    function updateFullscreenButtonIcon() {
+      const btn = document.getElementById('fullscreenBtn');
+      if (!btn) return;
+      const isFs = Boolean(getFullscreenElement());
+      const svg = btn.querySelector('svg');
+      if (svg) svg.innerHTML = isFs ? EXIT_FS_SVG : ENTER_FS_SVG;
+      btn.title = isFs ? 'Keluar Layar Penuh (F)' : 'Layar Penuh (F)';
+      btn.setAttribute('aria-label', isFs ? 'Keluar Layar Penuh' : 'Layar Penuh');
+    }
+
+    function applyRailPinnedState(pinned) {
+      const navRail = document.getElementById('navRail');
+      const toggleBtn = document.getElementById('railToggleBtn');
+      const label = toggleBtn?.querySelector('.rail-item-label');
+      if (navRail) navRail.classList.toggle('expanded', pinned);
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('active', pinned);
+        toggleBtn.title = pinned ? 'Lepas Sematan Menu' : 'Sematkan Menu';
+      }
+      if (label) label.textContent = pinned ? 'Lepas Sematan' : 'Sematkan Menu';
+      try {
+        localStorage.setItem(RAIL_PINNED_KEY, pinned ? '1' : '0');
+      } catch (_) {}
     }
 
     function updateSubtitleButtonLabel() {
@@ -5430,8 +5570,6 @@
             track.label = sub.label || sub.lang || `Subtitle ${idx + 1}`;
             track.srclang = sub.lang || 'id';
             track.src = `/api/proxy/subtitle?url=${encodeURIComponent(resolvedSubPath)}`;
-            const isIndo = sub.lang === 'id' || sub.lang === 'ind' || (sub.label || '').toLowerCase().includes('indo');
-            if (isIndo || idx === 0) track.default = true;
             videoEl.appendChild(track);
           });
         }
@@ -5482,6 +5620,7 @@
             maxBufferLength: 30,
             manifestLoadingMaxRetry: 3,
             fragLoadingMaxRetry: 4,
+            renderTextTracksNatively: false,
             xhrSetup: (xhr, url) => {
               if (
                 rawMasterQuery &&
@@ -5494,6 +5633,7 @@
               }
             }
           });
+          hls.subtitleDisplay = false;
           state.hlsInstance = hls;
           let isRefreshingClaim = false;
           const attemptRefreshStreamClaim = async (resumeSec) => {
@@ -6192,7 +6332,9 @@
       });
       document.getElementById('railBrandBtn').addEventListener('click', () => navigateTo('home'));
       document.getElementById('railToggleBtn').addEventListener('click', () => {
-        document.getElementById('navRail').classList.toggle('expanded');
+        const navRail = document.getElementById('navRail');
+        const nextPinned = !navRail.classList.contains('expanded');
+        applyRailPinnedState(nextPinned);
       });
       document.getElementById('navNotifBtn')?.addEventListener('click', openNotificationsDialog);
       document.getElementById('railInstallPwaBtn')?.addEventListener('click', triggerPwaInstall);
@@ -6553,6 +6695,11 @@
         if (state.activeDrawer) {
           e.preventDefault();
           closePlayerDrawer();
+          return;
+        }
+        if (getFullscreenElement()) {
+          e.preventDefault();
+          exitPlayerFullscreen();
         }
       });
 
@@ -6565,8 +6712,8 @@
         }
         closePlayerDrawer();
         resetVideoElement();
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
+        if (getFullscreenElement()) {
+          exitPlayerFullscreen();
         }
         if (state.currentView === 'home') refreshHomeContinueLane();
         if (state.currentView === 'continue') renderContinueView();
@@ -6580,6 +6727,17 @@
           showControls();
         }
       });
+      playerStage.addEventListener('dblclick', (e) => {
+        if (e.target === videoEl || e.target === playerStage || e.target === document.getElementById('playerControls')) {
+          togglePlayerFullscreen();
+          showControls();
+        }
+      });
+
+      if (videoEl.textTracks && typeof videoEl.textTracks.addEventListener === 'function') {
+        videoEl.textTracks.addEventListener('addtrack', enforceHiddenTextTrackModes);
+        videoEl.textTracks.addEventListener('change', enforceHiddenTextTrackModes);
+      }
 
       document.getElementById('playPauseBtn').addEventListener('click', () => {
         if (videoEl.paused) videoEl.play().catch(() => {});
@@ -6625,13 +6783,13 @@
       });
 
       document.getElementById('fullscreenBtn').addEventListener('click', () => {
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
-        } else {
-          playerStage.requestFullscreen?.().catch(() => {});
-        }
+        togglePlayerFullscreen();
         showControls();
       });
+      document.addEventListener('fullscreenchange', updateFullscreenButtonIcon);
+      document.addEventListener('webkitfullscreenchange', updateFullscreenButtonIcon);
+      videoEl.addEventListener('webkitbeginfullscreen', updateFullscreenButtonIcon);
+      videoEl.addEventListener('webkitendfullscreen', updateFullscreenButtonIcon);
 
       // Video Events
       videoEl.addEventListener('play', () => {
@@ -6742,8 +6900,8 @@
             showControls();
             break;
           case 'f':
-            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-            else playerStage.requestFullscreen?.().catch(() => {});
+            e.preventDefault();
+            togglePlayerFullscreen();
             showControls();
             break;
           case 'c':
@@ -6759,6 +6917,11 @@
     }
 
     // Boot
+    try {
+      if (localStorage.getItem(RAIL_PINNED_KEY) === '1') {
+        applyRailPinnedState(true);
+      }
+    } catch (_) {}
     initSearchView();
     initEventListeners();
     renderSettingsControls();
