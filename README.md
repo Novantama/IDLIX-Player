@@ -102,7 +102,7 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 - **Akun, Sesi & SubDL BYOK** — Halaman **Akun** menampilkan profil, tier/resolusi, dan kontrol sesi perangkat aktif; pengaturan SubDL memisahkan key bawaan dari API key pribadi Anda.
 
 ### 🖥️ Backend API Gateway & Web Player (`Backend API`)
-- **Web Player Desktop (`/player`)** — Buka `http://localhost:5376/player` untuk menonton langsung di laptop dengan tampilan ala TV, dukungan DoH, SubDL search, watchlist, hero carousel, dan Picture-in-Picture.
+- **Web Player / PWA Desktop & Mobile (`/player`)** — Buka `http://localhost:5376/player` (atau pasang sebagai **Progressive Web App** standalone di Windows, macOS, dan iOS) dengan fitur setara v2.0.4: Continue Watching & Daftar Saya online, **Rekomendasi Untukmu**, **Top 10 Trending (`#1`–`#10`)** & beranda kurasi, **Multi-Profil Tontonan** (termasuk PIN), **Notifikasi & badge belum dibaca**, **Auto-Refresh Stream Claim**, kontrol **Kecepatan 0.25x–5x**, serta drawer **Opsi Player** (Kualitas HLS, Track Audio, Lompat Waktu, Info Video).
 - **Live Dashboard (`/`)** — Pantau status sesi upstream, alamat IP jaringan lokal untuk klien TV/HP, pengaturan DoH/SubDL, serta tombol **Cek & Update 1-Klik** langsung dari GitHub.
 - **Full Auth & Playback Proxy** — Mendukung proxy endpoint autentikasi penuh (`/api/auth/me`, `/refresh`, `/logout`, `/sessions`, `/sessions/revoke`, `/sessions/logout-others`), upstream terbaru `z4.idlixku.com`, dan penerusan token verifikasi Turnstile.
 - **Siap Jalan di Mana Saja** — Windows (1-klik `.bat`), Linux / Raspberry Pi (`systemd` 24/7), atau VPS via **Docker Compose**.

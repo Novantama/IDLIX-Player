@@ -164,7 +164,7 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
         <a href="/api/movies" target="_blank" class="btn btn-secondary">🎬 View Movies API</a>
         <a href="/api/series" target="_blank" class="btn btn-secondary">📺 View Series API</a>
         <a href="/api/update/status" target="_blank" class="btn btn-secondary">🔄 Auto-Update Status</a>
-        <a href="/player" target="_blank" class="btn btn-green">🍿 Buka Web Player Laptop</a>
+        <a href="/player" target="_blank" class="btn btn-green">🍿 Buka Web Player / PWA</a>
         <a href="/api/update/apk/tv" class="btn btn-primary">📺 Download TV APK (LAN)</a>
         <a href="/api/update/apk/mobile" class="btn btn-blue">📱 Download Mobile APK (LAN)</a>
         <button id="btnGithubUpdate" type="button" class="btn btn-purple" onclick="triggerGithubUpdate()">⬇️ Update dari GitHub</button>

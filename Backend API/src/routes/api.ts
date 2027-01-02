@@ -130,26 +130,76 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     return reply.status(status).send(bodyBuffer);
   };
 
-  // Web Player Frontend (UI)
-  const servePlayer = async (_req: any, reply: any) => {
-    const candidatePaths = [
-      path.resolve(process.cwd(), 'public/index.html'),
-      path.resolve(process.cwd(), 'Backend API/public/index.html'),
-      path.resolve(__dirname, '../../public/index.html'),
-      path.resolve(__dirname, '../public/index.html'),
+  // Web Player Frontend (UI) & PWA Static Assets
+  const resolvePublicFile = (relPath: string): string | null => {
+    const normalized = path.posix.normalize(relPath).replace(/^\/+/, '');
+    if (!normalized || normalized.startsWith('..') || normalized.includes('..\\')) {
+      return null;
+    }
+    const baseDirs = [
+      path.resolve(process.cwd(), 'public'),
+      path.resolve(process.cwd(), 'Backend API/public'),
+      path.resolve(__dirname, '../../public'),
+      path.resolve(__dirname, '../public'),
     ];
-
-    for (const filePath of candidatePaths) {
-      if (fs.existsSync(filePath)) {
-        const html = fs.readFileSync(filePath, 'utf-8');
-        return reply.type('text/html; charset=utf-8').send(html);
+    for (const base of baseDirs) {
+      const candidate = path.resolve(base, normalized);
+      if (candidate.startsWith(base + path.sep) && fs.existsSync(candidate)) {
+        return candidate;
       }
     }
+    return null;
+  };
 
+  const servePlayer = async (_req: any, reply: any) => {
+    const filePath = resolvePublicFile('index.html');
+    if (filePath) {
+      const html = fs.readFileSync(filePath, 'utf-8');
+      return reply.type('text/html; charset=utf-8').send(html);
+    }
     return reply.status(404).send({ error: 'Web player index.html not found' });
   };
 
   fastify.get('/player', servePlayer);
+
+  fastify.get('/manifest.webmanifest', async (_req, reply) => {
+    const filePath = resolvePublicFile('manifest.webmanifest');
+    if (!filePath) {
+      return reply.status(404).send({ error: 'manifest.webmanifest not found' });
+    }
+    reply.header('Cache-Control', 'no-cache');
+    return reply.type('application/manifest+json; charset=utf-8').send(fs.readFileSync(filePath, 'utf-8'));
+  });
+
+  fastify.get('/sw.js', async (_req, reply) => {
+    const filePath = resolvePublicFile('sw.js');
+    if (!filePath) {
+      return reply.status(404).send({ error: 'sw.js not found' });
+    }
+    reply.header('Cache-Control', 'no-cache, no-store, must-revalidate');
+    reply.header('Service-Worker-Allowed', '/');
+    return reply.type('application/javascript; charset=utf-8').send(fs.readFileSync(filePath, 'utf-8'));
+  });
+
+  const ALLOWED_PWA_ICONS = new Set([
+    'icon-192.png',
+    'icon-512.png',
+    'icon-maskable-512.png',
+    'apple-touch-icon.png',
+  ]);
+
+  fastify.get<{ Params: { filename: string } }>('/icons/:filename', async (req, reply) => {
+    const { filename } = req.params;
+    if (!ALLOWED_PWA_ICONS.has(filename)) {
+      return reply.status(404).send({ error: 'Icon not found' });
+    }
+    const filePath = resolvePublicFile(`icons/${filename}`);
+    if (!filePath) {
+      return reply.status(404).send({ error: 'Icon file missing' });
+    }
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.type('image/png').send(fs.readFileSync(filePath));
+  });
 
   // Health and Status
   fastify.get('/health', async () => {

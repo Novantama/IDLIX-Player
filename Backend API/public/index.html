@@ -4,8 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#141414">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="IDLIX">
   <title>IDLIX Web Player — Tampilan TV</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23E50914'/><text x='50' y='67' font-family='sans-serif' font-weight='900' font-size='52' fill='white' text-anchor='middle'>I</text></svg>">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2375,6 +2381,304 @@
       border-color: var(--tv-red);
       color: var(--tv-white);
     }
+
+    /* Top 10 Trending Rank Badge */
+    .tv-card-rank {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 3;
+      background: linear-gradient(135deg, #E50914, #B81D24);
+      color: #FFFFFF;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 215, 0, 0.55);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Nav Rail Notification Badge */
+    .rail-item {
+      position: relative;
+    }
+
+    .rail-badge {
+      position: absolute;
+      top: 6px;
+      left: 34px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--tv-red);
+      color: #fff;
+      font-size: 0.66rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #141414;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .nav-rail.expanded .rail-badge {
+      left: auto;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* Modern Light-Dismiss Modal Dialogs */
+    dialog.tv-modal {
+      margin: auto;
+      width: min(560px, calc(100vw - 28px));
+      max-height: min(82vh, 720px);
+      background: #1b1b1b;
+      color: var(--tv-white);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 0;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+
+    dialog.tv-modal::backdrop {
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(4px);
+    }
+
+    .tv-modal-inner {
+      display: flex;
+      flex-direction: column;
+      max-height: min(82vh, 720px);
+    }
+
+    .tv-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: #161616;
+    }
+
+    .tv-modal-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .tv-modal-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Notifications List */
+    .notif-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .notif-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .notif-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #232323;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .notif-item.unread {
+      background: rgba(229, 9, 20, 0.1);
+      border-color: rgba(229, 9, 20, 0.38);
+    }
+
+    .notif-item-main {
+      flex: 1;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      min-width: 0;
+    }
+
+    .notif-item-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .notif-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--tv-red);
+      flex-shrink: 0;
+    }
+
+    .notif-item-body {
+      font-size: 0.82rem;
+      color: #c8c8c8;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .notif-item-time {
+      font-size: 0.72rem;
+      color: var(--tv-muted);
+      margin-top: 5px;
+    }
+
+    .notif-dismiss-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--tv-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
+
+    .notif-dismiss-btn:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fff;
+    }
+
+    /* Multi-Viewing Profiles */
+    .profile-chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .profile-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #232323;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--tv-white);
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .profile-chip:hover {
+      background: #2e2e2e;
+    }
+
+    .profile-chip.active {
+      background: rgba(229, 9, 20, 0.22);
+      border-color: var(--tv-red);
+    }
+
+    .profile-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #E50914;
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .profile-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+
+    /* Player Options Drawer Helpers */
+    .seek-jump-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .seek-jump-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.72rem;
+      color: var(--tv-muted);
+    }
+
+    .seek-jump-quick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .options-info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .options-info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 0.8rem;
+    }
+
+    .options-info-label {
+      color: var(--tv-muted);
+    }
+
+    .options-info-val {
+      color: #fff;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    /* PWA Install Steps */
+    .pwa-steps {
+      margin: 0;
+      padding-left: 18px;
+      color: #d4d4d4;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
@@ -2412,6 +2716,11 @@
           <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>
           <span class="rail-item-label">Serial TV</span>
         </button>
+        <button type="button" class="rail-item" id="navNotifBtn" title="Notifikasi">
+          <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          <span class="rail-item-label">Notifikasi</span>
+          <span class="rail-badge" id="notifUnreadBadge" style="display:none;">0</span>
+        </button>
         <button type="button" class="rail-item" data-nav="settings" title="Pengaturan">
           <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
           <span class="rail-item-label">Pengaturan</span>
@@ -2419,6 +2728,10 @@
       </div>
 
       <div class="rail-footer">
+        <button type="button" class="rail-item" id="railInstallPwaBtn" title="Install Aplikasi (PWA)">
+          <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+          <span class="rail-item-label">Install App</span>
+        </button>
         <button type="button" class="rail-item" id="railToggleBtn" title="Buka / Tutup Menu">
           <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
           <span class="rail-item-label">Sematkan Menu</span>
@@ -2525,6 +2838,22 @@
                 <button type="button" class="tv-btn tv-btn-red" id="authLoginBtn">Masuk</button>
                 <button type="button" class="tv-btn tv-btn-dark" id="authLogoutBtn">Keluar</button>
                 <button type="button" class="tv-btn tv-btn-dark" id="authRefreshBtn">Refresh Status</button>
+              </div>
+              <div id="viewingProfilesSection" style="display:none;margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);">
+                <div class="setting-label" style="margin-bottom:8px;">Profil Menonton</div>
+                <div class="profile-chips-row" id="viewingProfilesWrap"></div>
+              </div>
+            </div>
+
+            <!-- Progressive Web App (PWA) -->
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <h2>Aplikasi Web (PWA)</h2>
+                <p>Pasang IDLIX Web Player sebagai aplikasi standalone tanpa address bar di Windows, macOS, atau iOS.</p>
+              </div>
+              <div id="pwaStatusText" class="page-subtitle">Memeriksa dukungan instalasi aplikasi...</div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <button type="button" class="tv-btn tv-btn-red" id="installPwaSettingsBtn">Install IDLIX Player</button>
               </div>
             </div>
 
@@ -2695,6 +3024,11 @@
                 <span id="speedBtnLabel">1x</span>
               </button>
 
+              <button type="button" class="ctrl-pill" id="optionsDrawerBtn" title="Opsi Player (Kualitas, Audio, Lompat Waktu, Info)">
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+                <span>Opsi</span>
+              </button>
+
               <button type="button" class="ctrl-pill" id="episodeDrawerBtn" style="display:none;">
                 <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>
                 <span>Episode</span>
@@ -2745,6 +3079,66 @@
     </div>
   </dialog>
 
+  <!-- Notifications Modal Dialog -->
+  <dialog id="notificationsDialog" class="tv-modal" closedby="any" aria-labelledby="notifDialogTitle">
+    <div class="tv-modal-inner">
+      <div class="tv-modal-header">
+        <h2 id="notifDialogTitle">Notifikasi Akun</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="tv-btn tv-btn-dark" id="notifMarkAllReadBtn" style="height:32px;padding:0 12px;font-size:0.78rem;">Tandai Semua Dibaca</button>
+          <button type="button" class="tv-btn tv-btn-dark" id="notifCloseBtn" style="height:32px;padding:0 10px;" aria-label="Tutup">✕</button>
+        </div>
+      </div>
+      <div class="tv-modal-body tv-scroller">
+        <div class="notif-toolbar">
+          <div class="choice-row" id="notifFilterRow">
+            <button type="button" class="choice-btn active" data-notif-filter="all">Semua</button>
+            <button type="button" class="choice-btn" data-notif-filter="unread">Belum Dibaca</button>
+          </div>
+        </div>
+        <div class="notif-list" id="notifListContainer">
+          <div class="page-subtitle" style="text-align:center;padding:24px 0;">Memuat notifikasi...</div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Viewing Profile PIN Dialog -->
+  <dialog id="profilePinDialog" class="tv-modal" closedby="any" aria-labelledby="profilePinTitle" style="max-width:380px;">
+    <div class="tv-modal-inner">
+      <div class="tv-modal-header">
+        <h2 id="profilePinTitle">Masukkan PIN Profil</h2>
+        <button type="button" class="tv-btn tv-btn-dark" id="profilePinCloseBtn" style="height:32px;padding:0 10px;" aria-label="Tutup">✕</button>
+      </div>
+      <form class="tv-modal-body" id="profilePinForm">
+        <p id="profilePinSubtitle" class="page-subtitle">Profil ini dilindungi PIN.</p>
+        <input type="password" inputmode="numeric" maxlength="8" class="settings-input" id="profilePinInput" placeholder="PIN Profil" autocomplete="off">
+        <div id="profilePinError" class="alert-banner error" style="display:none;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="tv-btn tv-btn-dark" id="profilePinCancelBtn">Batal</button>
+          <button type="submit" class="tv-btn tv-btn-red">Buka Profil</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- PWA Install Help Dialog -->
+  <dialog id="pwaHelpDialog" class="tv-modal" closedby="any" aria-labelledby="pwaHelpTitle" style="max-width:460px;">
+    <div class="tv-modal-inner">
+      <div class="tv-modal-header">
+        <h2 id="pwaHelpTitle">Pasang IDLIX sebagai Aplikasi (PWA)</h2>
+        <button type="button" class="tv-btn tv-btn-dark" id="pwaHelpCloseBtn" style="height:32px;padding:0 10px;" aria-label="Tutup">✕</button>
+      </div>
+      <div class="tv-modal-body">
+        <p id="pwaHelpIntro" class="page-subtitle"></p>
+        <ol class="pwa-steps" id="pwaHelpSteps"></ol>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="tv-btn tv-btn-red" id="pwaHelpOkBtn">Mengerti</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <div class="tv-toast" id="tvToast" role="status" aria-live="polite"></div>
 
   <script>
@@ -2791,12 +3185,15 @@
       { id: 'xlarge', label: 'Sangat Besar', px: 38, miniPx: 20 }
     ];
     const SPEED_OPTIONS = [
+      { rate: 0.25, label: '0.25x (Sangat Lambat)', short: '0.25x' },
       { rate: 0.5, label: '0.5x (Lambat)', short: '0.5x' },
       { rate: 0.75, label: '0.75x', short: '0.75x' },
       { rate: 1, label: '1x (Normal)', short: '1x' },
       { rate: 1.25, label: '1.25x', short: '1.25x' },
       { rate: 1.5, label: '1.5x', short: '1.5x' },
-      { rate: 2, label: '2x (Cepat)', short: '2x' }
+      { rate: 2, label: '2x (Cepat)', short: '2x' },
+      { rate: 3, label: '3x', short: '3x' },
+      { rate: 5, label: '5x (Maksimal)', short: '5x' }
     ];
 
     const DEFAULT_APPEARANCE = {
@@ -2856,7 +3253,24 @@
       playbackSpeed: 1,
       activeDrawer: null,
       subDrawerTab: 'tracks',
-      isScrubbing: false
+      optionsDrawerTab: 'quality',
+      isScrubbing: false,
+      // v2.0.4 Discovery, Account, Claim Refresh & PWA
+      trendingRankMap: {},
+      recommendations: [],
+      currentRenewalToken: '',
+      currentProgressToken: '',
+      currentPlaybackSessionId: '',
+      currentClaimExpiresAt: 0,
+      claimRefreshCount: 0,
+      claimRefreshWindowStart: 0,
+      viewingProfiles: [],
+      activeProfileId: null,
+      pendingPinProfileId: null,
+      notifUnreadCount: 0,
+      notifFilter: 'all',
+      deferredInstallPrompt: null,
+      isPwaInstalled: false
     };
 
     // =============================================
@@ -3315,6 +3729,8 @@
       const type = forcedType || normalizeContentType(item.contentType, item);
       const id = escapeHtml(item.id || '');
       const slug = escapeHtml(item.slug || item.id || '');
+      const rawRank = Number(item.rank || state.trendingRankMap[String(item.id || '')] || 0);
+      const rankBadge = rawRank >= 1 && rawRank <= 10 ? `<span class="tv-card-rank">#${rawRank}</span>` : '';
 
       return `
         <button type="button" class="tv-card js-open-detail"
@@ -3323,6 +3739,7 @@
           aria-label="${title}">
           <img src="${poster}" alt="${title}" loading="lazy" onerror="this.src='${FALLBACK_POSTER}'">
           <div class="tv-card-scrim"></div>
+          ${rankBadge}
           ${quality ? `<span class="tv-card-quality">${quality}</span>` : ''}
           <div class="tv-card-info">
             <div class="tv-card-title">${title}</div>
@@ -3464,33 +3881,482 @@
     }
 
     // =============================================
+    // Modern Light-Dismiss Dialog Fallback
+    // =============================================
+    function attachDialogLightDismissFallback(dialogEl) {
+      if (!dialogEl || ('closedBy' in HTMLDialogElement.prototype)) return;
+      dialogEl.addEventListener('click', (event) => {
+        if (event.target !== dialogEl) return;
+        const rect = dialogEl.getBoundingClientRect();
+        const isInside = (
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width
+        );
+        if (!isInside) dialogEl.close();
+      });
+    }
+
+    // =============================================
+    // Curated Homepage, Top 10 Ranks & Recommendations
+    // =============================================
+    function normalizeHomepageItem(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const rawType = String(raw.contentType || raw.type || '').toLowerCase();
+      const hasSeries = Boolean(raw.series && typeof raw.series === 'object');
+      const isEpisode = rawType === 'episode' && hasSeries;
+      const isSeries = rawType === 'tv_series' || rawType === 'series' || isEpisode;
+      const content = raw.content && typeof raw.content === 'object' ? raw.content : null;
+
+      const resolvedId = String(
+        (content && content.id) || (isEpisode && raw.series.id) || raw.id || ''
+      ).trim();
+      const resolvedSlug = String(
+        (content && content.slug) || (isEpisode && raw.series.slug) || raw.slug || resolvedId
+      ).trim();
+      if (!resolvedId || !resolvedSlug) return null;
+
+      let resolvedTitle = '';
+      if (content) {
+        resolvedTitle = content.title || content.name || '';
+      } else if (isEpisode) {
+        const sTitle = raw.series.title || '';
+        const sNum = raw.season?.seasonNumber;
+        const eNum = raw.episodeNumber;
+        const epCode = `${sNum ? `S${sNum}` : ''}${eNum ? `E${eNum}` : ''}`;
+        resolvedTitle = sTitle && epCode ? `${sTitle} (${epCode})` : (sTitle || raw.name || raw.title || '');
+      } else {
+        resolvedTitle = raw.title || raw.name || '';
+      }
+
+      const resolvedPoster =
+        (content && content.posterPath) ||
+        (isEpisode ? raw.series.posterPath : null) ||
+        raw.posterPath ||
+        raw.stillPath ||
+        '';
+      const resolvedBackdrop =
+        raw.backdropOverride ||
+        (content && content.backdropPath) ||
+        (isEpisode ? (raw.stillPath || raw.series.backdropPath) : null) ||
+        raw.backdropPath ||
+        resolvedPoster;
+
+      return {
+        id: resolvedId,
+        slug: resolvedSlug,
+        title: resolvedTitle || 'Tanpa Judul',
+        posterPath: resolvedPoster,
+        backdropPath: resolvedBackdrop,
+        voteAverage: (content && content.voteAverage) || (isEpisode ? raw.series.voteAverage : null) || raw.voteAverage || '',
+        quality: (content && content.quality) || raw.quality || '',
+        contentType: isSeries ? 'tv_series' : 'movie'
+      };
+    }
+
+    function buildRecommendationsSwimlaneHtml() {
+      const items = Array.isArray(state.recommendations) ? state.recommendations : [];
+      if (items.length === 0) return '';
+      return `
+        <div class="swimlane-section" id="homeRecsLane">
+          <div class="swimlane-header">
+            <h2 class="swimlane-title">Rekomendasi Untukmu</h2>
+          </div>
+          <div class="swimlane-wrap">
+            <button type="button" class="lane-arrow prev" aria-label="Geser kiri">
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <div class="swimlane-track">${items.map((it) => buildMovieCardHtml(it)).join('')}</div>
+            <button type="button" class="lane-arrow next" aria-label="Geser kanan">
+              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =============================================
+    // Multi-Viewing Profiles (#5)
+    // =============================================
+    function renderViewingProfiles() {
+      const section = document.getElementById('viewingProfilesSection');
+      const wrap = document.getElementById('viewingProfilesWrap');
+      if (!section || !wrap) return;
+      const profiles = Array.isArray(state.viewingProfiles) ? state.viewingProfiles : [];
+      if (profiles.length === 0) {
+        section.style.display = 'none';
+        return;
+      }
+      section.style.display = 'block';
+      wrap.innerHTML = profiles.map((p) => {
+        const isActive = String(p.id) === String(state.activeProfileId);
+        const initial = escapeHtml((p.name || 'P').trim().charAt(0).toUpperCase());
+        const locked = Boolean(p.locked || p.pinProtected);
+        return `
+          <button type="button" class="profile-chip ${isActive ? 'active' : ''}" data-profile-id="${escapeHtml(p.id)}" data-profile-locked="${locked ? '1' : '0'}" data-profile-name="${escapeHtml(p.name || 'Profil')}">
+            <span class="profile-avatar">${initial}</span>
+            <span>${escapeHtml(p.name || 'Profil')}</span>
+            ${p.isKids ? '<span class="profile-tag">KIDS</span>' : ''}
+            ${locked ? '<span aria-label="Terkunci PIN">🔒</span>' : ''}
+            ${isActive ? '<span style="color:#4ade80;font-size:0.75rem;">✓</span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('[data-profile-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.profileId;
+          if (!id || String(id) === String(state.activeProfileId)) return;
+          const locked = btn.dataset.profileLocked === '1';
+          if (locked) {
+            state.pendingPinProfileId = id;
+            const pinDialog = document.getElementById('profilePinDialog');
+            const pinSub = document.getElementById('profilePinSubtitle');
+            const pinErr = document.getElementById('profilePinError');
+            const pinInput = document.getElementById('profilePinInput');
+            if (pinSub) pinSub.textContent = `Masukkan PIN untuk membuka profil "${btn.dataset.profileName}".`;
+            if (pinErr) pinErr.style.display = 'none';
+            if (pinInput) pinInput.value = '';
+            pinDialog?.showModal();
+            pinInput?.focus();
+          } else {
+            selectViewingProfile(id, null);
+          }
+        });
+      });
+    }
+
+    async function loadViewingProfiles() {
+      try {
+        const res = await fetch('/api/viewing-profiles');
+        if (!res.ok) {
+          state.viewingProfiles = [];
+          renderViewingProfiles();
+          return;
+        }
+        const data = await res.json();
+        const list = Array.isArray(data?.profiles) ? data.profiles : [];
+        state.viewingProfiles = list;
+        state.activeProfileId = data?.activeId || (list.find((p) => p.isPrimary)?.id ?? list[0]?.id ?? null);
+        renderViewingProfiles();
+      } catch (_) {
+        state.viewingProfiles = [];
+        renderViewingProfiles();
+      }
+    }
+
+    async function selectViewingProfile(profileId, pin) {
+      try {
+        const body = { id: profileId };
+        if (pin) body.pin = pin;
+        const res = await fetch('/api/viewing-profiles/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data?.error || data?.message || `Gagal mengganti profil (HTTP ${res.status})`;
+          if (pin) {
+            const errEl = document.getElementById('profilePinError');
+            if (errEl) {
+              errEl.textContent = msg;
+              errEl.style.display = 'block';
+            }
+          } else {
+            showToast(msg);
+          }
+          return false;
+        }
+        state.activeProfileId = profileId;
+        state.loadedViews.home = false;
+        await loadViewingProfiles();
+        syncWatchProgressFromServer();
+        syncMyListFromServer();
+        loadNotificationSignals();
+        if (state.currentView === 'home') loadHomeView();
+        showToast('Profil menonton berhasil diganti.');
+        return true;
+      } catch (err) {
+        showToast(`Gagal mengganti profil: ${err.message}`);
+        return false;
+      }
+    }
+
+    // =============================================
+    // Signals & Notifications (#6)
+    // =============================================
+    function updateNotifBadge(count) {
+      state.notifUnreadCount = Math.max(0, Number(count) || 0);
+      const badge = document.getElementById('notifUnreadBadge');
+      if (!badge) return;
+      if (state.notifUnreadCount > 0) {
+        badge.textContent = state.notifUnreadCount > 99 ? '99+' : String(state.notifUnreadCount);
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    async function loadNotificationSignals() {
+      try {
+        const res = await fetch('/api/me/signals');
+        if (!res.ok) return;
+        const data = await res.json();
+        updateNotifBadge(data?.notifications?.unread ?? 0);
+      } catch (_) {}
+    }
+
+    function extractNotifTarget(link) {
+      const raw = String(link || '').trim().split('?')[0].split('#')[0];
+      if (!raw) return null;
+      const mMovie = raw.match(/(?:^|\/)movie\/([^/]+)/);
+      if (mMovie) return { type: 'movie', slug: mMovie[1] };
+      const mSeries = raw.match(/(?:^|\/)series\/([^/]+)/);
+      if (mSeries) return { type: 'tv_series', slug: mSeries[1] };
+      return null;
+    }
+
+    async function loadNotificationsList(filter = state.notifFilter) {
+      state.notifFilter = filter;
+      const container = document.getElementById('notifListContainer');
+      if (!container) return;
+      document.querySelectorAll('[data-notif-filter]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.notifFilter === filter);
+      });
+      container.innerHTML = '<div class="page-subtitle" style="text-align:center;padding:24px 0;">Memuat notifikasi...</div>';
+      try {
+        const res = await fetch(`/api/notifications?limit=25&filter=${encodeURIComponent(filter)}`);
+        if (!res.ok) {
+          container.innerHTML = `<div class="alert-banner warn">Login ke akun IDLIX terlebih dahulu untuk melihat notifikasi.</div>`;
+          return;
+        }
+        const data = await res.json();
+        const items = Array.isArray(data?.items) ? data.items : (Array.isArray(data?.notifications) ? data.notifications : (Array.isArray(data) ? data : []));
+        if (items.length === 0) {
+          container.innerHTML = '<div class="page-subtitle" style="text-align:center;padding:28px 0;">Belum ada notifikasi.</div>';
+          return;
+        }
+        container.innerHTML = items.map((n) => {
+          const isRead = Boolean(n.isRead || n.read);
+          const rawTitle = n.title || (n.type === 'new_episode' ? 'Episode Baru' : n.type === 'new_release' ? 'Rilis Baru' : 'Notifikasi');
+          const rawBody = n.message || n.body || '';
+          const created = n.createdAt ? new Date(n.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+          return `
+            <div class="notif-item ${isRead ? '' : 'unread'}" data-notif-id="${escapeHtml(n.id)}">
+              <button type="button" class="notif-item-main js-notif-open" data-notif-id="${escapeHtml(n.id)}" data-notif-read="${isRead ? '1' : '0'}" data-notif-link="${escapeHtml(n.link || '')}" data-notif-title="${escapeHtml(rawTitle)}">
+                <div class="notif-item-title">
+                  ${isRead ? '' : '<span class="notif-dot"></span>'}
+                  <span>${escapeHtml(rawTitle)}</span>
+                </div>
+                ${rawBody ? `<div class="notif-item-body">${escapeHtml(rawBody)}</div>` : ''}
+                ${created ? `<div class="notif-item-time">${escapeHtml(created)}</div>` : ''}
+              </button>
+              <button type="button" class="notif-dismiss-btn js-notif-dismiss" data-notif-id="${escapeHtml(n.id)}" title="Hapus notifikasi" aria-label="Hapus notifikasi">✕</button>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.js-notif-open').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const nid = btn.dataset.notifId;
+            const wasRead = btn.dataset.notifRead === '1';
+            if (nid && !wasRead) {
+              fetch(`/api/notifications/${encodeURIComponent(nid)}/read`, { method: 'POST' }).catch(() => {});
+              btn.dataset.notifRead = '1';
+              btn.closest('.notif-item')?.classList.remove('unread');
+              btn.querySelector('.notif-dot')?.remove();
+              updateNotifBadge(state.notifUnreadCount - 1);
+            }
+            const target = extractNotifTarget(btn.dataset.notifLink);
+            if (target) {
+              document.getElementById('notificationsDialog')?.close();
+              openDetailView({ type: target.type, id: target.slug, slug: target.slug, title: btn.dataset.notifTitle || target.slug });
+            }
+          });
+        });
+
+        container.querySelectorAll('.js-notif-dismiss').forEach((btn) => {
+          btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const nid = btn.dataset.notifId;
+            if (!nid) return;
+            const row = btn.closest('.notif-item');
+            const wasUnread = row?.classList.contains('unread');
+            row?.remove();
+            if (wasUnread) updateNotifBadge(state.notifUnreadCount - 1);
+            fetch(`/api/notifications/${encodeURIComponent(nid)}`, { method: 'DELETE' }).catch(() => {});
+          });
+        });
+      } catch (err) {
+        container.innerHTML = `<div class="alert-banner error">Gagal memuat notifikasi: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function openNotificationsDialog() {
+      const dlg = document.getElementById('notificationsDialog');
+      if (!dlg) return;
+      dlg.showModal();
+      loadNotificationsList(state.notifFilter);
+    }
+
+    // =============================================
+    // Progressive Web App (PWA) Support
+    // =============================================
+    function isRunningStandalone() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function updatePwaUi() {
+      state.isPwaInstalled = isRunningStandalone();
+      const railBtn = document.getElementById('railInstallPwaBtn');
+      const settingsBtn = document.getElementById('installPwaSettingsBtn');
+      const statusText = document.getElementById('pwaStatusText');
+      if (state.isPwaInstalled) {
+        if (railBtn) railBtn.style.display = 'none';
+        if (settingsBtn) {
+          settingsBtn.disabled = true;
+          settingsBtn.textContent = 'Sudah Terpasang ✓';
+        }
+        if (statusText) statusText.textContent = 'Aplikasi sedang berjalan dalam mode PWA standalone.';
+      } else if (state.deferredInstallPrompt) {
+        if (railBtn) railBtn.style.display = 'flex';
+        if (settingsBtn) {
+          settingsBtn.disabled = false;
+          settingsBtn.textContent = 'Install IDLIX Player';
+        }
+        if (statusText) statusText.textContent = 'Siap dipasang ke Desktop / Layar Utama sebagai aplikasi mandiri.';
+      } else {
+        const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (railBtn) railBtn.style.display = 'flex';
+        if (settingsBtn) {
+          settingsBtn.disabled = false;
+          settingsBtn.textContent = 'Panduan Install PWA';
+        }
+        if (statusText) {
+          statusText.textContent = isSecure
+            ? 'Gunakan menu browser ("Install App" / "Add to Home Screen") untuk memasang IDLIX Player.'
+            : 'Diakses lewat HTTP LAN. Gunakan http://localhost di PC ini atau HTTPS (Cloudflare Tunnel/Tailscale) agar tombol Install PWA aktif otomatis.';
+        }
+      }
+    }
+
+    async function triggerPwaInstall() {
+      if (state.isPwaInstalled) {
+        showToast('IDLIX Player sudah terpasang sebagai aplikasi.');
+        return;
+      }
+      if (state.deferredInstallPrompt) {
+        try {
+          state.deferredInstallPrompt.prompt();
+          const choice = await state.deferredInstallPrompt.userChoice;
+          if (choice?.outcome === 'accepted') {
+            showToast('IDLIX Player sedang dipasang...');
+          }
+          state.deferredInstallPrompt = null;
+          updatePwaUi();
+          return;
+        } catch (_) {}
+      }
+      const dlg = document.getElementById('pwaHelpDialog');
+      const intro = document.getElementById('pwaHelpIntro');
+      const steps = document.getElementById('pwaHelpSteps');
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      if (intro && steps) {
+        if (isIos) {
+          intro.textContent = 'Di Safari iPhone / iPad, pasang IDLIX Player lewat menu Bagikan:';
+          steps.innerHTML = '<li>Ketuk tombol <strong>Bagikan (Share)</strong> di Safari.</li><li>Pilih <strong>Add to Home Screen / Tambah ke Layar Utama</strong>.</li><li>Ketuk <strong>Add / Tambah</strong>.</li>';
+        } else if (!isSecure) {
+          intro.textContent = 'Browser mewajibkan HTTPS atau localhost agar instalasi PWA aktif:';
+          steps.innerHTML = '<li>Di laptop/PC server, buka <strong>http://localhost:5376/player</strong> lalu klik Install di address bar.</li><li>Untuk akses dari HP/iPad di jaringan LAN, gunakan reverse proxy HTTPS (seperti Cloudflare Tunnel atau Tailscale HTTPS).</li>';
+        } else {
+          intro.textContent = 'Pasang IDLIX Player dari menu browser Anda:';
+          steps.innerHTML = '<li>Di Chrome/Edge, klik ikon <strong>Install</strong> di sisi kanan address bar.</li><li>Atau buka menu <strong>⋮ → Save and share → Install IDLIX Player</strong>.</li>';
+        }
+      }
+      dlg?.showModal();
+    }
+
+    // =============================================
     // View Loaders
     // =============================================
     async function loadHomeView() {
       const container = document.getElementById('homeContent');
       container.innerHTML = '<div class="tv-loader"><div class="tv-spinner"></div><div>Memuat beranda IDLIX...</div></div>';
       try {
-        const [trendingRes, popularRes, seriesRes, actionRes] = await Promise.all([
+        const [homepageRes, ranksRes, recsRes, trendingRes, popularRes, seriesRes, actionRes] = await Promise.all([
+          fetchJson('/api/homepage?view=web-v1').catch(() => null),
+          fetchJson('/api/trending/ranks').catch(() => null),
+          fetchJson('/api/watch-progress/recommendations').catch(() => null),
           fetchJson('/api/movies?page=1&limit=20&sort=popularity').catch(() => ({ data: [] })),
           fetchJson('/api/movies?page=1&limit=20').catch(() => ({ data: [] })),
           fetchJson('/api/series?page=1&limit=20&sort=popularity').catch(() => ({ data: [] })),
           fetchJson('/api/movies?page=1&limit=20&genre=action').catch(() => ({ data: [] }))
         ]);
 
+        // #4 Populate Top 10 Trending Rank Map
+        const rankMap = {};
+        if (ranksRes && typeof ranksRes === 'object') {
+          (Array.isArray(ranksRes.movie) ? ranksRes.movie : []).forEach((e) => {
+            if (e?.id && e.rank >= 1 && e.rank <= 10) rankMap[String(e.id)] = Number(e.rank);
+          });
+          (Array.isArray(ranksRes.tv_series) ? ranksRes.tv_series : []).forEach((e) => {
+            if (e?.id && e.rank >= 1 && e.rank <= 10) rankMap[String(e.id)] = Number(e.rank);
+          });
+        }
+        state.trendingRankMap = rankMap;
+
+        // #3 Populate Personalized Recommendations
+        const rawRecs = Array.isArray(recsRes?.items) ? recsRes.items : (Array.isArray(recsRes?.data) ? recsRes.data : (Array.isArray(recsRes) ? recsRes : []));
+        state.recommendations = rawRecs.map((it) => normalizeHomepageItem(it) || it).filter((it) => it && it.id).slice(0, 20);
+
+        // #4 Parse Curated Homepage sections
+        const allSections = [];
+        if (homepageRes && typeof homepageRes === 'object') {
+          if (Array.isArray(homepageRes.above)) allSections.push(...homepageRes.above);
+          if (Array.isArray(homepageRes.below)) allSections.push(...homepageRes.below);
+        }
+        const heroSectionItems = [];
+        const curatedLanes = [];
+        const seenTitles = new Set();
+        allSections.forEach((sec) => {
+          if (!sec || !Array.isArray(sec.data) || sec.data.length === 0) return;
+          const sType = String(sec.type || '').toLowerCase();
+          const normalizedItems = sec.data.map(normalizeHomepageItem).filter(Boolean);
+          if (normalizedItems.length === 0) return;
+          if (sType.includes('hero') || sType.includes('featured')) {
+            heroSectionItems.push(...normalizedItems.slice(0, 5));
+            return;
+          }
+          const secTitle = String(sec.title || '').trim();
+          if (!secTitle || seenTitles.has(secTitle.toLowerCase())) return;
+          seenTitles.add(secTitle.toLowerCase());
+          curatedLanes.push({ title: secTitle, items: normalizedItems });
+        });
+
         const trending = extractItems(trendingRes);
         const popular = extractItems(popularRes);
         const series = extractItems(seriesRes);
         const action = extractItems(actionRes);
-        const heroSlides = trending.slice(0, 5);
+        const heroSlides = heroSectionItems.length > 0 ? heroSectionItems.slice(0, 5) : trending.slice(0, 5);
         state.heroCarousels.home = heroSlides.length ? heroSlides : (popular[0] ? [popular[0]] : []);
         state.heroIndices.home = 0;
         const hero = state.heroCarousels.home[0] || series[0];
+
+        const curatedHtml = curatedLanes
+          .slice(0, 6)
+          .map((lane) => buildSwimlaneHtml(lane.title, lane.items))
+          .join('');
 
         container.innerHTML = `
           ${buildHeroHtml(hero, 'homeHero', 'home')}
           <div class="swimlanes-stack">
             ${buildContinueSwimlaneHtml()}
             ${buildMyListSwimlaneHtml()}
+            ${buildRecommendationsSwimlaneHtml()}
+            ${curatedHtml}
             ${buildSwimlaneHtml('Sedang Tren Sekarang', trending, 'movie')}
             ${buildSwimlaneHtml('10 Film Teratas Hari Ini', popular, 'movie')}
             ${buildSwimlaneHtml('Serial TV Terpopuler', series, 'series')}
@@ -4209,7 +5075,10 @@
           if (emailEl && !emailEl.value && (res.user.email || res.identifier)) {
             emailEl.value = res.user.email || res.identifier;
           }
+          loadViewingProfiles();
         } else {
+          state.viewingProfiles = [];
+          renderViewingProfiles();
           setBanner('authStatusBanner', 'Belum login akun IDLIX. Masukkan email & password untuk masuk.', 'warn');
         }
       } catch (err) {
@@ -4525,6 +5394,12 @@
         }
 
         state.currentStreamUrl = data.hlsMasterUrl;
+        state.currentRenewalToken = data.renewalToken || '';
+        state.currentProgressToken = data.progressToken || '';
+        state.currentPlaybackSessionId = data.playbackSessionId || '';
+        state.currentClaimExpiresAt = Number(data.claimExpiresAt) || 0;
+        state.claimRefreshCount = 0;
+        state.claimRefreshWindowStart = Date.now();
         resetRemoteProgressTracker(data.progressToken || '', data.playbackSessionId || '');
         const proxiedHlsUrl = `/api/proxy/hls?url=${encodeURIComponent(data.hlsMasterUrl)}`;
         loadingStatusText.textContent = 'Memuat video stream...';
@@ -4620,11 +5495,87 @@
             }
           });
           state.hlsInstance = hls;
+          let isRefreshingClaim = false;
+          const attemptRefreshStreamClaim = async (resumeSec) => {
+            if (!state.currentRenewalToken || isRefreshingClaim) return false;
+            const now = Date.now();
+            if (now - state.claimRefreshWindowStart > 60000) {
+              state.claimRefreshWindowStart = now;
+              state.claimRefreshCount = 0;
+            }
+            if (state.claimRefreshCount >= 2) return false;
+            state.claimRefreshCount += 1;
+            isRefreshingClaim = true;
+            try {
+              const refreshRes = await fetch('/api/watch/session/refresh-claim', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  renewalToken: state.currentRenewalToken,
+                  progressToken: state.currentProgressToken || undefined
+                })
+              });
+              if (!refreshRes.ok) return false;
+              const claimRes = await refreshRes.json();
+              if (!claimRes || claimRes.kind !== 'pentos' || !claimRes.claim) return false;
+              if (claimRes.renewalToken) state.currentRenewalToken = claimRes.renewalToken;
+              if (claimRes.progressToken) state.currentProgressToken = claimRes.progressToken;
+              if (claimRes.playbackSessionId) state.currentPlaybackSessionId = claimRes.playbackSessionId;
+              resetRemoteProgressTracker(state.currentProgressToken, state.currentPlaybackSessionId);
+
+              const redeemRes = await fetch('/api/watch/session/redeem', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  url: claimRes.redeemUrl || '/api/watch/session/redeem',
+                  claim: claimRes.claim
+                })
+              });
+              if (!redeemRes.ok) return false;
+              const redeemData = await redeemRes.json();
+              const freshUrl = redeemData?.playback?.hlsMasterUrl || redeemData?.hlsMasterUrl || '';
+              if (!freshUrl) return false;
+
+              state.currentStreamUrl = freshUrl;
+              activeSourceUrl = `/api/proxy/hls?url=${encodeURIComponent(freshUrl)}`;
+              hls.once(Hls.Events.MANIFEST_PARSED, () => {
+                if (resumeSec > 1) {
+                  try { videoEl.currentTime = resumeSec; } catch (_) {}
+                }
+                videoEl.play().catch(() => {});
+              });
+              hls.loadSource(activeSourceUrl);
+              showToast('Sesi stream diperbarui otomatis');
+              return true;
+            } catch (_) {
+              return false;
+            } finally {
+              isRefreshingClaim = false;
+            }
+          };
+
           hls.loadSource(activeSourceUrl);
           hls.attachMedia(videoEl);
-          hls.on(Hls.Events.MANIFEST_PARSED, () => markPlaybackReady());
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            markPlaybackReady();
+            if (state.activeDrawer === 'options') renderPlayerDrawer();
+          });
+          hls.on(Hls.Events.LEVEL_SWITCHED, () => {
+            if (state.activeDrawer === 'options') renderPlayerDrawer();
+          });
           hls.on(Hls.Events.ERROR, (_evt, err) => {
             if (mySession !== state.playbackSessionId || !err.fatal) return;
+            const errCode = Number(err.response?.code || 0);
+            if ((errCode === 401 || errCode === 403 || errCode === 410) && state.currentRenewalToken) {
+              const savedTime = videoEl.currentTime || 0;
+              attemptRefreshStreamClaim(savedTime).then((ok) => {
+                if (ok || mySession !== state.playbackSessionId) return;
+                hls.destroy();
+                state.hlsInstance = null;
+                showRetryError(`Sesi stream berakhir (HTTP ${errCode}). Silakan coba lagi.`);
+              });
+              return;
+            }
             const isManifestError =
               err.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
               err.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
@@ -4980,6 +5931,164 @@
             closePlayerDrawer();
           });
         });
+      } else if (state.activeDrawer === 'options') {
+        const hls = state.hlsInstance;
+        const tab = state.optionsDrawerTab || 'quality';
+        let bodyHtml = '';
+
+        if (tab === 'quality') {
+          const levels = (hls && Array.isArray(hls.levels)) ? hls.levels : [];
+          const activeLevel = hls ? hls.currentLevel : -1;
+          bodyHtml += `
+            <button type="button" class="drawer-option ${activeLevel === -1 ? 'selected' : ''}" data-hls-level="-1">
+              <span>Otomatis (Auto)</span>
+              ${activeLevel === -1 ? '<span class="drawer-check">✓</span>' : ''}
+            </button>
+          `;
+          if (levels.length > 0) {
+            const indexed = levels.map((lv, idx) => ({ lv, idx }))
+              .sort((a, b) => (b.lv.height || 0) - (a.lv.height || 0));
+            indexed.forEach(({ lv, idx }) => {
+              const label = lv.height ? `${lv.height}p` : `Level ${idx + 1}`;
+              const mbps = lv.bitrate ? ` • ${(lv.bitrate / 1e6).toFixed(2)} Mbps` : '';
+              const isSel = activeLevel === idx;
+              bodyHtml += `
+                <button type="button" class="drawer-option ${isSel ? 'selected' : ''}" data-hls-level="${idx}">
+                  <span>${escapeHtml(label + mbps)}</span>
+                  ${isSel ? '<span class="drawer-check">✓</span>' : ''}
+                </button>
+              `;
+            });
+          } else {
+            bodyHtml += `<div class="page-subtitle" style="padding:10px 4px;">Hanya tersedia satu tingkat kualitas atau stream belum selesai dimuat.</div>`;
+          }
+        } else if (tab === 'audio') {
+          const audioTracks = (hls && Array.isArray(hls.audioTracks)) ? hls.audioTracks : [];
+          const activeAudio = hls ? hls.audioTrack : 0;
+          if (audioTracks.length > 0) {
+            audioTracks.forEach((tr, idx) => {
+              const name = tr.name || tr.lang || `Audio ${idx + 1}`;
+              const isSel = activeAudio === idx;
+              bodyHtml += `
+                <button type="button" class="drawer-option ${isSel ? 'selected' : ''}" data-hls-audio="${idx}">
+                  <span>${escapeHtml(name)}</span>
+                  ${isSel ? '<span class="drawer-check">✓</span>' : ''}
+                </button>
+              `;
+            });
+          } else {
+            bodyHtml += `<div class="page-subtitle" style="padding:10px 4px;">Trek audio default sedang aktif (tidak ada trek audio alternatif).</div>`;
+          }
+        } else if (tab === 'seek') {
+          const cur = Math.floor(videoEl.currentTime || 0);
+          const curH = Math.floor(cur / 3600);
+          const curM = Math.floor((cur % 3600) / 60);
+          const curS = cur % 60;
+          bodyHtml += `
+            <div class="drawer-section-label">Lompat ke Waktu Tertentu</div>
+            <div class="seek-jump-grid">
+              <label class="seek-jump-field">Jam<input type="number" min="0" max="24" class="subdl-mini-input" id="seekJumpH" value="${curH}"></label>
+              <label class="seek-jump-field">Menit<input type="number" min="0" max="59" class="subdl-mini-input" id="seekJumpM" value="${curM}"></label>
+              <label class="seek-jump-field">Detik<input type="number" min="0" max="59" class="subdl-mini-input" id="seekJumpS" value="${curS}"></label>
+            </div>
+            <button type="button" class="tv-btn tv-btn-red" id="seekJumpGoBtn" style="width:100%;height:38px;">Lompat ke Waktu</button>
+            <div class="drawer-section-label" style="margin-top:8px;">Pintasan Cepat</div>
+            <div class="seek-jump-quick">
+              <button type="button" class="choice-btn" data-seek-delta="start">Awal</button>
+              <button type="button" class="choice-btn" data-seek-delta="-300">-5m</button>
+              <button type="button" class="choice-btn" data-seek-delta="-60">-1m</button>
+              <button type="button" class="choice-btn" data-seek-delta="60">+1m</button>
+              <button type="button" class="choice-btn" data-seek-delta="300">+5m</button>
+            </div>
+          `;
+        } else if (tab === 'info') {
+          const lv = (hls && Array.isArray(hls.levels) && hls.currentLevel >= 0) ? hls.levels[hls.currentLevel] : null;
+          const resText = videoEl.videoWidth ? `${videoEl.videoWidth} × ${videoEl.videoHeight}` : '—';
+          const bitrateText = lv?.bitrate ? `${(lv.bitrate / 1e6).toFixed(2)} Mbps` : 'Auto';
+          const codecText = lv?.videoCodec || lv?.codecSet || 'HLS';
+          let bufferedAhead = 0;
+          if (videoEl.buffered && videoEl.buffered.length > 0) {
+            for (let i = 0; i < videoEl.buffered.length; i++) {
+              if (videoEl.buffered.start(i) <= videoEl.currentTime + 0.5 && videoEl.buffered.end(i) >= videoEl.currentTime) {
+                bufferedAhead = Math.max(0, videoEl.buffered.end(i) - videoEl.currentTime);
+                break;
+              }
+            }
+          }
+          bodyHtml += `
+            <div class="options-info-grid">
+              <div class="options-info-row"><span class="options-info-label">Resolusi Aktif</span><span class="options-info-val">${escapeHtml(resText)}</span></div>
+              <div class="options-info-row"><span class="options-info-label">Bitrate HLS</span><span class="options-info-val">${escapeHtml(bitrateText)}</span></div>
+              <div class="options-info-row"><span class="options-info-label">Codec</span><span class="options-info-val">${escapeHtml(codecText)}</span></div>
+              <div class="options-info-row"><span class="options-info-label">Kecepatan Putar</span><span class="options-info-val">${state.playbackSpeed}x</span></div>
+              <div class="options-info-row"><span class="options-info-label">Buffer Tersedia</span><span class="options-info-val">${bufferedAhead.toFixed(1)} dtk</span></div>
+              <div class="options-info-row"><span class="options-info-label">Trek Subtitle</span><span class="options-info-val">${videoEl.textTracks ? videoEl.textTracks.length : 0}</span></div>
+              <div class="options-info-row"><span class="options-info-label">Trek Audio</span><span class="options-info-val">${hls?.audioTracks?.length || 1}</span></div>
+              <div class="options-info-row"><span class="options-info-label">Auto-Refresh Claim</span><span class="options-info-val">${state.currentRenewalToken ? 'Siap ✓' : 'N/A'}</span></div>
+            </div>
+          `;
+        }
+
+        drawerContent.innerHTML = `
+          <div class="drawer-header">
+            <div class="drawer-title">
+              <span>⚙ Opsi Player</span>
+            </div>
+            <button type="button" class="tv-btn tv-btn-dark" id="drawerCloseBtn" style="height:32px;padding:0 10px;">✕</button>
+          </div>
+          <div class="drawer-tabs" style="grid-template-columns:repeat(4,1fr);">
+            <button type="button" class="drawer-tab ${tab === 'quality' ? 'active' : ''}" data-opt-tab="quality">Kualitas</button>
+            <button type="button" class="drawer-tab ${tab === 'audio' ? 'active' : ''}" data-opt-tab="audio">Audio</button>
+            <button type="button" class="drawer-tab ${tab === 'seek' ? 'active' : ''}" data-opt-tab="seek">Lompat</button>
+            <button type="button" class="drawer-tab ${tab === 'info' ? 'active' : ''}" data-opt-tab="info">Info</button>
+          </div>
+          ${bodyHtml}
+        `;
+
+        drawerContent.querySelectorAll('[data-opt-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.optionsDrawerTab = btn.dataset.optTab;
+            renderPlayerDrawer();
+          });
+        });
+        drawerContent.querySelectorAll('[data-hls-level]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.hlsInstance) {
+              state.hlsInstance.currentLevel = Number(btn.dataset.hlsLevel);
+              showToast(btn.dataset.hlsLevel === '-1' ? 'Kualitas diatur ke Otomatis' : `Kualitas diubah ke ${btn.textContent.trim()}`);
+            }
+            renderPlayerDrawer();
+          });
+        });
+        drawerContent.querySelectorAll('[data-hls-audio]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.hlsInstance) {
+              state.hlsInstance.audioTrack = Number(btn.dataset.hlsAudio);
+              showToast(`Audio diubah ke ${btn.textContent.trim()}`);
+            }
+            renderPlayerDrawer();
+          });
+        });
+        drawerContent.querySelector('#seekJumpGoBtn')?.addEventListener('click', () => {
+          const h = Math.max(0, Number(drawerContent.querySelector('#seekJumpH')?.value) || 0);
+          const m = Math.max(0, Number(drawerContent.querySelector('#seekJumpM')?.value) || 0);
+          const s = Math.max(0, Number(drawerContent.querySelector('#seekJumpS')?.value) || 0);
+          const dur = videoEl.duration || Infinity;
+          const target = Math.min(dur, h * 3600 + m * 60 + s);
+          videoEl.currentTime = Math.max(0, target);
+          showToast(`Melompat ke ${formatTime(videoEl.currentTime)}`);
+          closePlayerDrawer();
+        });
+        drawerContent.querySelectorAll('[data-seek-delta]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const d = btn.dataset.seekDelta;
+            const dur = videoEl.duration || Infinity;
+            if (d === 'start') videoEl.currentTime = 0;
+            else videoEl.currentTime = Math.max(0, Math.min(dur, (videoEl.currentTime || 0) + Number(d)));
+            showControls();
+            renderPlayerDrawer();
+          });
+        });
       } else if (state.activeDrawer === 'episodes' && state.seriesContext) {
         const sc = state.seriesContext;
         drawerContent.innerHTML = `
@@ -5084,6 +6193,59 @@
       document.getElementById('railBrandBtn').addEventListener('click', () => navigateTo('home'));
       document.getElementById('railToggleBtn').addEventListener('click', () => {
         document.getElementById('navRail').classList.toggle('expanded');
+      });
+      document.getElementById('navNotifBtn')?.addEventListener('click', openNotificationsDialog);
+      document.getElementById('railInstallPwaBtn')?.addEventListener('click', triggerPwaInstall);
+      document.getElementById('installPwaSettingsBtn')?.addEventListener('click', triggerPwaInstall);
+      document.getElementById('optionsDrawerBtn')?.addEventListener('click', () => openPlayerDrawer('options'));
+
+      // Attach Light-Dismiss fallback to modern <dialog> modals
+      const notifDialog = document.getElementById('notificationsDialog');
+      const pinDialog = document.getElementById('profilePinDialog');
+      const pwaDialog = document.getElementById('pwaHelpDialog');
+      attachDialogLightDismissFallback(notifDialog);
+      attachDialogLightDismissFallback(pinDialog);
+      attachDialogLightDismissFallback(pwaDialog);
+
+      document.getElementById('notifCloseBtn')?.addEventListener('click', () => notifDialog?.close());
+      document.querySelectorAll('[data-notif-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => loadNotificationsList(btn.dataset.notifFilter));
+      });
+      document.getElementById('notifMarkAllReadBtn')?.addEventListener('click', async () => {
+        try {
+          await fetch('/api/notifications/read-all', { method: 'POST' });
+          updateNotifBadge(0);
+          loadNotificationsList(state.notifFilter);
+          showToast('Semua notifikasi ditandai sudah dibaca.');
+        } catch (_) {}
+      });
+
+      document.getElementById('profilePinCloseBtn')?.addEventListener('click', () => pinDialog?.close());
+      document.getElementById('profilePinCancelBtn')?.addEventListener('click', () => pinDialog?.close());
+      document.getElementById('profilePinForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pin = document.getElementById('profilePinInput')?.value.trim() || '';
+        if (!pin || !state.pendingPinProfileId) return;
+        const ok = await selectViewingProfile(state.pendingPinProfileId, pin);
+        if (ok) {
+          state.pendingPinProfileId = null;
+          pinDialog?.close();
+        }
+      });
+
+      document.getElementById('pwaHelpCloseBtn')?.addEventListener('click', () => pwaDialog?.close());
+      document.getElementById('pwaHelpOkBtn')?.addEventListener('click', () => pwaDialog?.close());
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        updatePwaUi();
+      });
+      window.addEventListener('appinstalled', () => {
+        state.deferredInstallPrompt = null;
+        state.isPwaInstalled = true;
+        updatePwaUi();
+        showToast('IDLIX Player berhasil dipasang!');
       });
 
       // Delegated clicks inside main viewport (Hero Play, Detail Open, Swimlane Arrows, Resume, Delete History)
@@ -5250,6 +6412,10 @@
           if (data.success) {
             document.getElementById('authPassInput').value = '';
             loadAuthSettings();
+            loadViewingProfiles();
+            loadNotificationSignals();
+            syncWatchProgressFromServer();
+            syncMyListFromServer();
           } else {
             setBanner('authStatusBanner', data.message || 'Login gagal.', 'error');
           }
@@ -5596,9 +6762,25 @@
     initSearchView();
     initEventListeners();
     renderSettingsControls();
-    loadHomeView();
+    updatePwaUi();
+
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    }
+
+    // Handle initial hash shortcut from manifest (e.g. /player#search, /player#continue)
+    const initialHash = (location.hash || '').replace(/^#/, '').toLowerCase();
+    if (initialHash === 'search' || initialHash === 'continue' || initialHash === 'settings' || initialHash === 'movies' || initialHash === 'series') {
+      navigateTo(initialHash);
+    } else {
+      loadHomeView();
+    }
+
     syncWatchProgressFromServer();
     syncMyListFromServer();
+    loadViewingProfiles();
+    loadNotificationSignals();
   </script>
 </body>
 </html>
