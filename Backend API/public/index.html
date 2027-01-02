@@ -1095,10 +1095,36 @@
       position: relative;
       z-index: 2;
       padding: 80px 36px 26px;
-      max-width: 720px;
+      max-width: 960px;
+      display: flex;
+      flex-direction: row;
+      align-items: flex-end;
+      gap: 24px;
+    }
+
+    .detail-poster {
+      width: 156px;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+      background: var(--tv-card);
+    }
+
+    .detail-hero-meta {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .detail-poster {
+        display: none;
+      }
     }
 
     .detail-title {
@@ -1630,6 +1656,11 @@
       padding: 4px 12px;
       border-radius: 6px;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 12px rgba(0, 0, 0, 0.72);
+      transition: transform 0.2s ease;
+    }
+
+    .player-stage.sub-near-bottom:not(.controls-hidden) .subtitle-cue {
+      transform: translate(-50%, calc(-50% - 82px));
     }
 
     /* Loading Overlay inside Player */
@@ -1947,11 +1978,20 @@
     /* Right Slide-out Drawers inside Player */
     .drawer-backdrop {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 108px;
       z-index: 30;
-      background: rgba(0, 0, 0, 0.62);
+      background: rgba(0, 0, 0, 0.55);
       display: none;
       justify-content: flex-end;
+    }
+
+    @media (max-width: 768px) {
+      .drawer-backdrop {
+        bottom: 0;
+      }
     }
 
     .drawer-backdrop.open {
@@ -3285,7 +3325,8 @@
       optionsDrawerTab: 'quality',
       isScrubbing: false,
       // v2.0.4 Discovery, Account, Claim Refresh & PWA
-      trendingRankMap: {},
+      trendingMovieRankMap: {},
+      trendingSeriesRankMap: {},
       recommendations: [],
       currentRenewalToken: '',
       currentProgressToken: '',
@@ -3293,11 +3334,14 @@
       currentClaimExpiresAt: 0,
       claimRefreshCount: 0,
       claimRefreshWindowStart: 0,
+      isAuthLoggedIn: false,
+      viewingProfilesEnabled: false,
       viewingProfiles: [],
       activeProfileId: null,
       pendingPinProfileId: null,
       notifUnreadCount: 0,
       notifFilter: 'all',
+      notifRequestSeq: 0,
       deferredInstallPrompt: null,
       isPwaInstalled: false
     };
@@ -3327,7 +3371,7 @@
     }
 
     function getBackdropUrl(path) {
-      if (!path) return '';
+      if (!path) return FALLBACK_POSTER;
       if (path.startsWith('http')) return path;
       return TMDB_BACKDROP + path;
     }
@@ -3563,14 +3607,19 @@
       try {
         localStorage.setItem(MY_LIST_KEY, JSON.stringify(list.slice(0, 60)));
       } catch (_) {}
-      const normType = normalizeContentType(item.contentType || item.type, item) === 'tv_series' ? 'tv_series' : 'movie';
-      const bodyPayload = normType === 'tv_series'
+      const isSeries = normalizeContentType(item.contentType || item.type, item) === 'series';
+      const bodyPayload = isSeries
         ? { contentType: 'tv_series', tvSeriesId: String(item.id) }
         : { contentType: 'movie', movieId: String(item.id) };
       fetch('/api/watchlist', {
         method: added ? 'POST' : 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bodyPayload)
+      }).then((res) => {
+        if (!res.ok) {
+          console.warn('[Watchlist] Sync returned HTTP', res.status);
+          showToast('Tersimpan lokal (sinkronisasi akun gagal: HTTP ' + res.status + ')');
+        }
       }).catch(() => {});
       return added;
     }
@@ -3628,6 +3677,7 @@
       const stage = document.getElementById('playerStage');
       if (stage) {
         stage.style.setProperty('--player-bg', state.appearance.backgroundColor);
+        stage.classList.toggle('sub-near-bottom', Number(state.appearance.subtitlePosY) >= 78);
       }
       renderActiveSubtitleCue();
     }
@@ -3749,7 +3799,8 @@
       `;
     }
 
-    function buildMovieCardHtml(item, forcedType) {
+    function buildMovieCardHtml(item, forcedType, opts = {}) {
+      const showRank = Boolean(opts && opts.showRank);
       const title = escapeHtml(item.title || item.name || 'Tanpa Judul');
       const poster = escapeHtml(getPosterUrl(item.posterPath));
       const backdrop = escapeHtml(getBackdropUrl(item.backdropPath || item.posterPath));
@@ -3758,8 +3809,9 @@
       const type = forcedType || normalizeContentType(item.contentType, item);
       const id = escapeHtml(item.id || '');
       const slug = escapeHtml(item.slug || item.id || '');
-      const rawRank = Number(item.rank || state.trendingRankMap[String(item.id || '')] || 0);
-      const rankBadge = rawRank >= 1 && rawRank <= 10 ? `<span class="tv-card-rank">#${rawRank}</span>` : '';
+      const rankMap = type === 'series' ? state.trendingSeriesRankMap : state.trendingMovieRankMap;
+      const rawRank = showRank ? Number(item._displayRank || item.rank || (rankMap && rankMap[id]) || 0) : 0;
+      const rankBadge = showRank && rawRank >= 1 && rawRank <= 10 ? `<span class="tv-card-rank">#${rawRank}</span>` : '';
 
       return `
         <button type="button" class="tv-card js-open-detail"
@@ -3778,9 +3830,9 @@
       `;
     }
 
-    function buildSwimlaneHtml(title, items, forcedType) {
+    function buildSwimlaneHtml(title, items, forcedType, opts = {}) {
       if (!items || items.length === 0) return '';
-      const cards = items.map((it) => buildMovieCardHtml(it, forcedType)).join('');
+      const cards = items.map((it) => buildMovieCardHtml(it, forcedType, opts)).join('');
       return `
         <div class="swimlane-section">
           <div class="swimlane-header">
@@ -4014,7 +4066,12 @@
       if (!section || !wrap) return;
       const profiles = Array.isArray(state.viewingProfiles) ? state.viewingProfiles : [];
       if (profiles.length === 0) {
-        section.style.display = 'none';
+        if (state.isAuthLoggedIn) {
+          section.style.display = 'block';
+          wrap.innerHTML = '<div class="page-subtitle" style="font-size:0.82rem;">Multi-profil belum aktif pada paket akun ini (tersedia untuk paket yang mendukung profil tambahan).</div>';
+        } else {
+          section.style.display = 'none';
+        }
         return;
       }
       section.style.display = 'block';
@@ -4066,6 +4123,8 @@
         }
         const data = await res.json();
         const list = Array.isArray(data?.profiles) ? data.profiles : [];
+        state.isAuthLoggedIn = true;
+        state.viewingProfilesEnabled = Boolean(data?.enabled);
         state.viewingProfiles = list;
         state.activeProfileId = data?.activeId || (list.find((p) => p.isPrimary)?.id ?? list[0]?.id ?? null);
         renderViewingProfiles();
@@ -4149,6 +4208,7 @@
 
     async function loadNotificationsList(filter = state.notifFilter) {
       state.notifFilter = filter;
+      const reqSeq = ++state.notifRequestSeq;
       const container = document.getElementById('notifListContainer');
       if (!container) return;
       document.querySelectorAll('[data-notif-filter]').forEach((btn) => {
@@ -4157,24 +4217,28 @@
       container.innerHTML = '<div class="page-subtitle" style="text-align:center;padding:24px 0;">Memuat notifikasi...</div>';
       try {
         const res = await fetch(`/api/notifications?limit=25&filter=${encodeURIComponent(filter)}`);
+        if (reqSeq !== state.notifRequestSeq) return;
         if (!res.ok) {
           container.innerHTML = `<div class="alert-banner warn">Login ke akun IDLIX terlebih dahulu untuk melihat notifikasi.</div>`;
           return;
         }
         const data = await res.json();
+        if (reqSeq !== state.notifRequestSeq) return;
         const items = Array.isArray(data?.items) ? data.items : (Array.isArray(data?.notifications) ? data.notifications : (Array.isArray(data) ? data : []));
         if (items.length === 0) {
           container.innerHTML = '<div class="page-subtitle" style="text-align:center;padding:28px 0;">Belum ada notifikasi.</div>';
           return;
         }
         container.innerHTML = items.map((n) => {
-          const isRead = Boolean(n.isRead || n.read);
-          const rawTitle = n.title || (n.type === 'new_episode' ? 'Episode Baru' : n.type === 'new_release' ? 'Rilis Baru' : 'Notifikasi');
-          const rawBody = n.message || n.body || '';
+          const payload = n && n.data && typeof n.data === 'object' ? n.data : {};
+          const isRead = Boolean(n.readAt || n.isRead || n.read);
+          const rawTitle = payload.title || n.title || (n.type === 'new_episode' ? 'Episode Baru' : n.type === 'new_release' ? 'Rilis Baru' : n.category === 'announcements' ? 'Pengumuman' : 'Notifikasi');
+          const rawBody = payload.body || payload.message || n.message || n.body || '';
+          const rawLink = payload.link || n.link || '';
           const created = n.createdAt ? new Date(n.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
           return `
             <div class="notif-item ${isRead ? '' : 'unread'}" data-notif-id="${escapeHtml(n.id)}">
-              <button type="button" class="notif-item-main js-notif-open" data-notif-id="${escapeHtml(n.id)}" data-notif-read="${isRead ? '1' : '0'}" data-notif-link="${escapeHtml(n.link || '')}" data-notif-title="${escapeHtml(rawTitle)}">
+              <button type="button" class="notif-item-main js-notif-open" data-notif-id="${escapeHtml(n.id)}" data-notif-read="${isRead ? '1' : '0'}" data-notif-link="${escapeHtml(rawLink)}" data-notif-title="${escapeHtml(rawTitle)}">
                 <div class="notif-item-title">
                   ${isRead ? '' : '<span class="notif-dot"></span>'}
                   <span>${escapeHtml(rawTitle)}</span>
@@ -4331,30 +4395,55 @@
           fetchJson('/api/movies?page=1&limit=20&genre=action').catch(() => ({ data: [] }))
         ]);
 
-        // #4 Populate Top 10 Trending Rank Map
-        const rankMap = {};
+        // #4 Populate separate Top 10 Trending Rank Maps (prefer country === 'ID')
+        const movieRankMap = {};
+        const seriesRankMap = {};
+        const fillRanks = (entries, target) => {
+          if (!Array.isArray(entries)) return;
+          const sorted = [...entries].sort((a, b) => {
+            const aId = a?.country === 'ID' ? 0 : 1;
+            const bId = b?.country === 'ID' ? 0 : 1;
+            return aId - bId;
+          });
+          sorted.forEach((e) => {
+            const r = Number(e?.rank || 0);
+            if (!e?.id || r < 1 || r > 10) return;
+            if (!target[String(e.id)]) target[String(e.id)] = r;
+          });
+        };
         if (ranksRes && typeof ranksRes === 'object') {
-          (Array.isArray(ranksRes.movie) ? ranksRes.movie : []).forEach((e) => {
-            if (e?.id && e.rank >= 1 && e.rank <= 10) rankMap[String(e.id)] = Number(e.rank);
-          });
-          (Array.isArray(ranksRes.tv_series) ? ranksRes.tv_series : []).forEach((e) => {
-            if (e?.id && e.rank >= 1 && e.rank <= 10) rankMap[String(e.id)] = Number(e.rank);
-          });
+          fillRanks(ranksRes.movie, movieRankMap);
+          fillRanks(ranksRes.tv_series, seriesRankMap);
         }
-        state.trendingRankMap = rankMap;
+        state.trendingMovieRankMap = movieRankMap;
+        state.trendingSeriesRankMap = seriesRankMap;
 
         // #3 Populate Personalized Recommendations
         const rawRecs = Array.isArray(recsRes?.items) ? recsRes.items : (Array.isArray(recsRes?.data) ? recsRes.data : (Array.isArray(recsRes) ? recsRes : []));
         state.recommendations = rawRecs.map((it) => normalizeHomepageItem(it) || it).filter((it) => it && it.id).slice(0, 20);
 
-        // #4 Parse Curated Homepage sections
+        const trending = extractItems(trendingRes);
+        const popular = extractItems(popularRes);
+        const series = extractItems(seriesRes);
+        const action = extractItems(actionRes);
+
+        // #4 Parse Curated Homepage sections (Indonesian labels, deduped)
         const allSections = [];
         if (homepageRes && typeof homepageRes === 'object') {
           if (Array.isArray(homepageRes.above)) allSections.push(...homepageRes.above);
           if (Array.isArray(homepageRes.below)) allSections.push(...homepageRes.below);
         }
+        const SECTION_TITLE_ID = {
+          latest_movies: 'Film Terbaru',
+          latest_series: 'Serial TV Terbaru',
+          latest_episodes: 'Episode Terbaru',
+          network: 'Pilihan Jaringan',
+          collection: 'Koleksi Pilihan'
+        };
         const heroSectionItems = [];
+        const mixedTrendingPool = [];
         const curatedLanes = [];
+        const seenTypes = new Set();
         const seenTitles = new Set();
         allSections.forEach((sec) => {
           if (!sec || !Array.isArray(sec.data) || sec.data.length === 0) return;
@@ -4365,24 +4454,61 @@
             heroSectionItems.push(...normalizedItems.slice(0, 5));
             return;
           }
-          const secTitle = String(sec.title || '').trim();
+          if (sType === 'trending' || sType === 'tmdb_trending') {
+            mixedTrendingPool.push(...normalizedItems);
+            return;
+          }
+          const secTitle = SECTION_TITLE_ID[sType] || String(sec.title || '').trim();
           if (!secTitle || seenTitles.has(secTitle.toLowerCase())) return;
           seenTitles.add(secTitle.toLowerCase());
+          seenTypes.add(sType);
           curatedLanes.push({ title: secTitle, items: normalizedItems });
         });
 
-        const trending = extractItems(trendingRes);
-        const popular = extractItems(popularRes);
-        const series = extractItems(seriesRes);
-        const action = extractItems(actionRes);
+        const buildTop10Row = (pools, typeFilter, rMap) => {
+          const byId = new Map();
+          pools.forEach((list) => {
+            (list || []).forEach((it) => {
+              if (!it || !it.id) return;
+              const t = normalizeContentType(it.contentType, it);
+              if (t !== typeFilter) return;
+              if (!byId.has(String(it.id))) byId.set(String(it.id), it);
+            });
+          });
+          const ranked = [];
+          const usedRanks = new Set();
+          byId.forEach((it, id) => {
+            const r = Number(rMap[id] || 0);
+            if (r >= 1 && r <= 10 && !usedRanks.has(r)) {
+              usedRanks.add(r);
+              ranked.push({ ...it, _displayRank: r });
+            }
+          });
+          ranked.sort((a, b) => a._displayRank - b._displayRank);
+          if (ranked.length < 10) {
+            const usedIds = new Set(ranked.map((x) => String(x.id)));
+            for (const it of byId.values()) {
+              if (ranked.length >= 10) break;
+              if (!usedIds.has(String(it.id))) {
+                usedIds.add(String(it.id));
+                ranked.push({ ...it, _displayRank: ranked.length + 1 });
+              }
+            }
+          }
+          return ranked.slice(0, 10);
+        };
+
+        const top10Movies = buildTop10Row([mixedTrendingPool, trending, popular], 'movie', movieRankMap);
+        const top10Series = buildTop10Row([mixedTrendingPool, series], 'series', seriesRankMap);
+
         const heroSlides = heroSectionItems.length > 0 ? heroSectionItems.slice(0, 5) : trending.slice(0, 5);
         state.heroCarousels.home = heroSlides.length ? heroSlides : (popular[0] ? [popular[0]] : []);
         state.heroIndices.home = 0;
         const hero = state.heroCarousels.home[0] || series[0];
 
         const curatedHtml = curatedLanes
-          .slice(0, 6)
-          .map((lane) => buildSwimlaneHtml(lane.title, lane.items))
+          .slice(0, 5)
+          .map((lane) => buildSwimlaneHtml(lane.title, lane.items, undefined, { showRank: false }))
           .join('');
 
         container.innerHTML = `
@@ -4391,11 +4517,12 @@
             ${buildContinueSwimlaneHtml()}
             ${buildMyListSwimlaneHtml()}
             ${buildRecommendationsSwimlaneHtml()}
+            ${buildSwimlaneHtml('Top 10 Film Hari Ini', top10Movies, 'movie', { showRank: true })}
+            ${buildSwimlaneHtml('Top 10 Serial TV Hari Ini', top10Series, 'series', { showRank: true })}
             ${curatedHtml}
-            ${buildSwimlaneHtml('Sedang Tren Sekarang', trending, 'movie')}
-            ${buildSwimlaneHtml('10 Film Teratas Hari Ini', popular, 'movie')}
-            ${buildSwimlaneHtml('Serial TV Terpopuler', series, 'series')}
-            ${buildSwimlaneHtml('Film Aksi & Petualangan Penuh Adrenalin', action, 'movie')}
+            ${!seenTypes.has('latest_movies') ? buildSwimlaneHtml('Film Terbaru', popular, 'movie', { showRank: false }) : ''}
+            ${!seenTypes.has('latest_series') ? buildSwimlaneHtml('Serial TV Terpopuler', series, 'series', { showRank: false }) : ''}
+            ${buildSwimlaneHtml('Film Aksi & Petualangan', action, 'movie', { showRank: false })}
           </div>
         `;
         state.loadedViews.home = true;
@@ -4773,7 +4900,9 @@
           <img class="detail-backdrop" src="${escapeHtml(backdrop)}" alt="${escapeHtml(title)}" onerror="this.src='${FALLBACK_POSTER}'">
           <div class="detail-grad"></div>
           <div class="detail-hero-content">
-            <h1 class="detail-title">${escapeHtml(title)}</h1>
+            <img class="detail-poster" src="${escapeHtml(poster)}" alt="${escapeHtml(title)}" onerror="this.src='${FALLBACK_POSTER}'">
+            <div class="detail-hero-meta">
+              <h1 class="detail-title">${escapeHtml(title)}</h1>
             <div class="hero-meta">
               ${rating ? `<span class="meta-rating">${STAR_SVG}${rating} / 10</span>` : ''}
               ${year ? `<span class="meta-year">${escapeHtml(year)}</span>` : ''}
@@ -4789,6 +4918,7 @@
                 data-title="${escapeHtml(title)}" data-poster="${escapeHtml(poster)}" data-backdrop="${escapeHtml(backdrop)}">
                 ${isInMyList(state.detailContext.id) ? '✓ Di Daftar Saya' : '+ Daftar Saya'}
               </button>
+            </div>
             </div>
           </div>
         </div>
@@ -5119,6 +5249,7 @@
       try {
         const res = await fetchJson('/api/auth/status');
         if (res.isLoggedIn && res.user) {
+          state.isAuthLoggedIn = true;
           const uname = res.user.username || res.user.email || res.identifier || 'Aktif';
           const plan = formatUserPlan(res.user);
           setBanner('authStatusBanner', `Login aktif sebagai ${uname} (Paket: ${plan})`, 'ok');
@@ -5128,6 +5259,7 @@
           }
           loadViewingProfiles();
         } else {
+          state.isAuthLoggedIn = false;
           state.viewingProfiles = [];
           renderViewingProfiles();
           setBanner('authStatusBanner', 'Belum login akun IDLIX. Masukkan email & password untuk masuk.', 'warn');
@@ -5283,6 +5415,7 @@
       div.style.fontSize = `${sizeObj.px}px`;
       div.style.left = `${state.appearance.subtitlePosX}%`;
       div.style.top = `${state.appearance.subtitlePosY}%`;
+      playerStage.classList.toggle('sub-near-bottom', Number(state.appearance.subtitlePosY) >= 78);
       subtitleOverlay.appendChild(div);
     }
 
@@ -5810,6 +5943,10 @@
     // Player Slide-out Drawers
     // =============================================
     function openPlayerDrawer(kind) {
+      if (state.activeDrawer === kind) {
+        closePlayerDrawer();
+        return;
+      }
       state.activeDrawer = kind;
       drawerBackdrop.classList.add('open');
       showControls();
@@ -6826,10 +6963,25 @@
       // Video Events
       videoEl.addEventListener('play', () => {
         playPauseIcon.innerHTML = PAUSE_SVG;
+        streamStatusBadge.textContent = 'Memutar';
+        streamStatusBadge.style.color = '#4ade80';
         showControls();
+      });
+      videoEl.addEventListener('playing', () => {
+        playPauseIcon.innerHTML = PAUSE_SVG;
+        streamStatusBadge.textContent = 'Memutar';
+        streamStatusBadge.style.color = '#4ade80';
+      });
+      videoEl.addEventListener('waiting', () => {
+        if (!videoEl.paused) {
+          streamStatusBadge.textContent = 'Buffering...';
+          streamStatusBadge.style.color = '#38bdf8';
+        }
       });
       videoEl.addEventListener('pause', () => {
         playPauseIcon.innerHTML = PLAY_SVG;
+        streamStatusBadge.textContent = 'Dijeda';
+        streamStatusBadge.style.color = '#fcd34d';
         persistCurrentProgress();
         showControls();
       });
