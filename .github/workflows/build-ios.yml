@@ -1,0 +1,90 @@
+name: Build IDLIX iOS IPA
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "app-ios/**"
+      - ".github/workflows/build-ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: app-ios
+        run: xcodegen generate
+
+      - name: Read iOS Version
+        id: version
+        working-directory: app-ios
+        run: |
+          IOS_VER=$(grep -E '^\s*MARKETING_VERSION:' project.yml | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "ios_ver=${IOS_VER}" >> "$GITHUB_OUTPUT"
+          echo "Detected iOS version: ${IOS_VER}"
+
+      - name: Run Unit Tests on iOS Simulator
+        working-directory: app-ios
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in data.get('devices', {}).items():
+              if 'iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "Using simulator UDID: ${SIM_UDID}"
+          xcodebuild test \
+            -project IdlixIOS.xcodeproj \
+            -scheme IdlixIOS \
+            -destination "id=${SIM_UDID}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Build Unsigned Release App
+        working-directory: app-ios
+        run: |
+          xcodebuild build \
+            -project IdlixIOS.xcodeproj \
+            -scheme IdlixIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Unsigned IPA
+        working-directory: app-ios
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/IdlixIOS.app"
+          IPA_NAME="Idlix-iOS-v${{ steps.version.outputs.ios_ver }}-unsigned.ipa"
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "${APP_PATH}" build/ipa/Payload/
+          cd build/ipa
+          zip -qry "../${IPA_NAME}" Payload
+          cd ..
+          echo "Verifying IPA contents:"
+          unzip -l "${IPA_NAME}" | grep "Payload/IdlixIOS.app/IdlixIOS"
+          echo "Created app-ios/build/${IPA_NAME}"
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Idlix-iOS-v${{ steps.version.outputs.ios_ver }}-unsigned
+          path: app-ios/build/Idlix-iOS-v${{ steps.version.outputs.ios_ver }}-unsigned.ipa

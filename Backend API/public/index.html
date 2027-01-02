@@ -2913,6 +2913,25 @@
               </div>
             </div>
 
+            <!-- Custom Backend / Proxy URL (VPS / Cloudflare Worker) -->
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <h2>Server Backend / Proxy URL (VPS / Worker)</h2>
+                <p>Arahkan PWA statis ke server Backend API di VPS atau Cloudflare Worker agar bisa dipakai tanpa laptop.</p>
+              </div>
+              <div id="customApiModeText" class="page-subtitle">Mode aktif: Same-Origin</div>
+              <div class="setting-group">
+                <label class="setting-label" for="customApiBaseInput">URL Backend / Proxy</label>
+                <input type="url" class="settings-input" id="customApiBaseInput" placeholder="https://api-idlix.domain-anda.com atau http://192.168.1.10:5376" autocomplete="off">
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <button type="button" class="tv-btn tv-btn-dark" id="testCustomApiBtn">Uji Koneksi</button>
+                <button type="button" class="tv-btn tv-btn-red" id="saveCustomApiBtn">Simpan &amp; Muat Ulang</button>
+                <button type="button" class="tv-btn tv-btn-dark" id="resetCustomApiBtn">Reset Same-Origin</button>
+              </div>
+              <div id="customApiStatusBanner" class="alert-banner ok" style="display:none;"></div>
+            </div>
+
             <!-- Progressive Web App (PWA) -->
             <div class="settings-card">
               <div class="settings-card-head">
@@ -3399,8 +3418,66 @@
       toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
+    // =============================================
+    // Custom Backend / Proxy Base URL (VPS / Worker)
+    // =============================================
+    const CUSTOM_API_BASE_KEY = 'idlix_custom_api_base';
+
+    function normalizeApiBase(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return '';
+      const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      try {
+        const parsed = new URL(withScheme);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+        return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+      } catch (_) {
+        return '';
+      }
+    }
+
+    (function bootstrapApiBaseFromQuery() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('api')) {
+          const rawApi = params.get('api') || '';
+          const norm = normalizeApiBase(rawApi);
+          if (norm) localStorage.setItem(CUSTOM_API_BASE_KEY, norm);
+          else localStorage.removeItem(CUSTOM_API_BASE_KEY);
+          params.delete('api');
+          const cleanQuery = params.toString();
+          const newUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : '') + window.location.hash;
+          window.history.replaceState({}, '', newUrl);
+        }
+      } catch (_) {}
+    })();
+
+    function getApiBase() {
+      try {
+        return normalizeApiBase(localStorage.getItem(CUSTOM_API_BASE_KEY) || '');
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function apiUrl(path) {
+      const p = String(path || '');
+      if (/^https?:\/\//i.test(p)) return p;
+      const base = getApiBase();
+      if (!base) return p;
+      return p.startsWith('/') ? `${base}${p}` : `${base}/${p}`;
+    }
+
+    function apiFetch(path, options) {
+      const opts = options ? { ...options } : {};
+      if (getApiBase() && !opts.credentials) {
+        opts.credentials = 'include';
+      }
+      return fetch(apiUrl(path), opts);
+    }
+
     async function fetchJson(url, options) {
-      const res = await fetch(url, options);
+      const res = await apiFetch(url, options);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     }
@@ -3457,7 +3534,7 @@
       const list = loadWatchHistory().filter((it) => String(it.contentId) !== String(contentId));
       saveWatchHistory(list);
       if (existing && (existing.contentType === 'movie' || existing.contentType === 'episode')) {
-        fetch(`/api/watch-progress/${encodeURIComponent(existing.contentType)}/${encodeURIComponent(contentId)}`, {
+        apiFetch(`/api/watch-progress/${encodeURIComponent(existing.contentType)}/${encodeURIComponent(contentId)}`, {
           method: 'DELETE'
         }).catch(() => {});
       }
@@ -3471,7 +3548,7 @@
 
     async function syncWatchProgressFromServer() {
       try {
-        const res = await fetch('/api/watch-progress');
+        const res = await apiFetch('/api/watch-progress');
         if (!res.ok) return;
         const data = await res.json();
         if (!Array.isArray(data?.items)) return;
@@ -3553,7 +3630,7 @@
       remoteProgressState.lastPushMs = now;
       remoteProgressState.lastPushedSec = progress;
 
-      fetch('/api/watch-progress', {
+      apiFetch('/api/watch-progress', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         keepalive: forceFlush,
@@ -3611,7 +3688,7 @@
       const bodyPayload = isSeries
         ? { contentType: 'tv_series', tvSeriesId: String(item.id) }
         : { contentType: 'movie', movieId: String(item.id) };
-      fetch('/api/watchlist', {
+      apiFetch('/api/watchlist', {
         method: added ? 'POST' : 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bodyPayload)
@@ -3626,12 +3703,12 @@
 
     async function syncMyListFromServer() {
       try {
-        const authRes = await fetch('/api/auth/me');
+        const authRes = await apiFetch('/api/auth/me');
         if (!authRes.ok) return;
         const authData = await authRes.json();
         const username = authData?.user?.username;
         if (!username) return;
-        const res = await fetch(`/api/users/${encodeURIComponent(String(username).toLowerCase())}/watchlist?page=1&limit=40`);
+        const res = await apiFetch(`/api/users/${encodeURIComponent(String(username).toLowerCase())}/watchlist?page=1&limit=40`);
         if (!res.ok) return;
         const data = await res.json();
         if (!Array.isArray(data?.data)) return;
@@ -4115,7 +4192,7 @@
 
     async function loadViewingProfiles() {
       try {
-        const res = await fetch('/api/viewing-profiles');
+        const res = await apiFetch('/api/viewing-profiles');
         if (!res.ok) {
           state.viewingProfiles = [];
           renderViewingProfiles();
@@ -4138,7 +4215,7 @@
       try {
         const body = { id: profileId };
         if (pin) body.pin = pin;
-        const res = await fetch('/api/viewing-profiles/select', {
+        const res = await apiFetch('/api/viewing-profiles/select', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
@@ -4189,7 +4266,7 @@
 
     async function loadNotificationSignals() {
       try {
-        const res = await fetch('/api/me/signals');
+        const res = await apiFetch('/api/me/signals');
         if (!res.ok) return;
         const data = await res.json();
         updateNotifBadge(data?.notifications?.unread ?? 0);
@@ -4216,7 +4293,7 @@
       });
       container.innerHTML = '<div class="page-subtitle" style="text-align:center;padding:24px 0;">Memuat notifikasi...</div>';
       try {
-        const res = await fetch(`/api/notifications?limit=25&filter=${encodeURIComponent(filter)}`);
+        const res = await apiFetch(`/api/notifications?limit=25&filter=${encodeURIComponent(filter)}`);
         if (reqSeq !== state.notifRequestSeq) return;
         if (!res.ok) {
           container.innerHTML = `<div class="alert-banner warn">Login ke akun IDLIX terlebih dahulu untuk melihat notifikasi.</div>`;
@@ -4256,7 +4333,7 @@
             const nid = btn.dataset.notifId;
             const wasRead = btn.dataset.notifRead === '1';
             if (nid && !wasRead) {
-              fetch(`/api/notifications/${encodeURIComponent(nid)}/read`, { method: 'POST' }).catch(() => {});
+              apiFetch(`/api/notifications/${encodeURIComponent(nid)}/read`, { method: 'POST' }).catch(() => {});
               btn.dataset.notifRead = '1';
               btn.closest('.notif-item')?.classList.remove('unread');
               btn.querySelector('.notif-dot')?.remove();
@@ -4279,7 +4356,7 @@
             const wasUnread = row?.classList.contains('unread');
             row?.remove();
             if (wasUnread) updateNotifBadge(state.notifUnreadCount - 1);
-            fetch(`/api/notifications/${encodeURIComponent(nid)}`, { method: 'DELETE' }).catch(() => {});
+            apiFetch(`/api/notifications/${encodeURIComponent(nid)}`, { method: 'DELETE' }).catch(() => {});
           });
         });
       } catch (err) {
@@ -5213,6 +5290,18 @@
       });
     }
 
+    function loadCustomApiBaseSettings() {
+      const input = document.getElementById('customApiBaseInput');
+      const modeText = document.getElementById('customApiModeText');
+      const activeBase = getApiBase();
+      if (input && !input.value) input.value = activeBase;
+      if (modeText) {
+        modeText.textContent = activeBase
+          ? `Mode aktif: Custom VPS/Worker (${activeBase})`
+          : `Mode aktif: Same-Origin (${window.location.origin})`;
+      }
+    }
+
     async function loadDohSettings() {
       try {
         const res = await fetchJson('/api/settings/doh');
@@ -5285,11 +5374,12 @@
     async function checkBackendHealth() {
       const grid = document.getElementById('backendStatusGrid');
       if (!grid) return;
+      loadCustomApiBaseSettings();
       loadDohSettings();
       loadAuthSettings();
       loadSubdlSettings();
       try {
-        const res = await fetch('/health');
+        const res = await apiFetch('/health');
         const json = await res.json();
         const sess = json?.session || {};
         const origin = sess.targetUrl || '—';
@@ -5681,7 +5771,7 @@
         });
         if (meta.slug) params.set('slug', meta.slug);
 
-        const res = await fetch(`/api/playback/resolve?${params.toString()}`, {
+        const res = await apiFetch(`/api/playback/resolve?${params.toString()}`, {
           signal: state.resolveAbort.signal
         });
         const data = await res.json();
@@ -5699,7 +5789,7 @@
         state.claimRefreshCount = 0;
         state.claimRefreshWindowStart = Date.now();
         resetRemoteProgressTracker(data.progressToken || '', data.playbackSessionId || '');
-        const proxiedHlsUrl = `/api/proxy/hls?url=${encodeURIComponent(data.hlsMasterUrl)}`;
+        const proxiedHlsUrl = apiUrl(`/api/proxy/hls?url=${encodeURIComponent(data.hlsMasterUrl)}`);
         loadingStatusText.textContent = 'Memuat video stream...';
 
         let rawMasterQuery = '';
@@ -5727,7 +5817,7 @@
             track.kind = 'subtitles';
             track.label = sub.label || sub.lang || `Subtitle ${idx + 1}`;
             track.srclang = sub.lang || 'id';
-            track.src = `/api/proxy/subtitle?url=${encodeURIComponent(resolvedSubPath)}`;
+            track.src = apiUrl(`/api/proxy/subtitle?url=${encodeURIComponent(resolvedSubPath)}`);
             videoEl.appendChild(track);
           });
         }
@@ -5805,7 +5895,7 @@
             state.claimRefreshCount += 1;
             isRefreshingClaim = true;
             try {
-              const refreshRes = await fetch('/api/watch/session/refresh-claim', {
+              const refreshRes = await apiFetch('/api/watch/session/refresh-claim', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -5821,7 +5911,7 @@
               if (claimRes.playbackSessionId) state.currentPlaybackSessionId = claimRes.playbackSessionId;
               resetRemoteProgressTracker(state.currentProgressToken, state.currentPlaybackSessionId);
 
-              const redeemRes = await fetch('/api/watch/session/redeem', {
+              const redeemRes = await apiFetch('/api/watch/session/redeem', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -5835,7 +5925,7 @@
               if (!freshUrl) return false;
 
               state.currentStreamUrl = freshUrl;
-              activeSourceUrl = `/api/proxy/hls?url=${encodeURIComponent(freshUrl)}`;
+              activeSourceUrl = apiUrl(`/api/proxy/hls?url=${encodeURIComponent(freshUrl)}`);
               hls.once(Hls.Events.MANIFEST_PARSED, () => {
                 if (resumeSec > 1) {
                   try { videoEl.currentTime = resumeSec; } catch (_) {}
@@ -6170,7 +6260,7 @@
             track.kind = 'subtitles';
             track.label = `${langCode === 'id' ? 'Indonesian' : 'English'} [SubDL]${sub.author ? ` (${sub.author})` : ''}`;
             track.srclang = langCode;
-            track.src = `/api/subdl/download?url=${encodeURIComponent(sub.url)}&lang=${langCode}`;
+            track.src = apiUrl(`/api/subdl/download?url=${encodeURIComponent(sub.url)}&lang=${langCode}`);
             videoEl.appendChild(track);
             const newIdx = videoEl.textTracks.length - 1;
             selectSubtitleTrack(newIdx);
@@ -6524,7 +6614,7 @@
       });
       document.getElementById('notifMarkAllReadBtn')?.addEventListener('click', async () => {
         try {
-          await fetch('/api/notifications/read-all', { method: 'POST' });
+          await apiFetch('/api/notifications/read-all', { method: 'POST' });
           updateNotifBadge(0);
           loadNotificationsList(state.notifFilter);
           showToast('Semua notifikasi ditandai sudah dibaca.');
@@ -6665,11 +6755,47 @@
         }
       });
 
+      // Custom Backend / Proxy URL Buttons
+      document.getElementById('testCustomApiBtn')?.addEventListener('click', async () => {
+        const raw = document.getElementById('customApiBaseInput')?.value || '';
+        const norm = normalizeApiBase(raw);
+        if (raw.trim() && !norm) {
+          return setBanner('customApiStatusBanner', 'URL tidak valid. Gunakan format https://... atau http://...', 'error');
+        }
+        const target = norm ? `${norm}/health` : '/health';
+        setBanner('customApiStatusBanner', `Menguji ${target}...`, 'warn');
+        try {
+          const res = await fetch(target, { credentials: norm ? 'include' : 'same-origin' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          setBanner('customApiStatusBanner', `Terhubung OK! Upstream: ${data?.session?.targetUrl || 'aktif'}`, 'ok');
+        } catch (err) {
+          setBanner('customApiStatusBanner', `Gagal terhubung: ${err.message}`, 'error');
+        }
+      });
+      document.getElementById('saveCustomApiBtn')?.addEventListener('click', () => {
+        const raw = document.getElementById('customApiBaseInput')?.value || '';
+        const norm = normalizeApiBase(raw);
+        if (!norm) {
+          return setBanner('customApiStatusBanner', 'Masukkan URL Backend/Proxy yang valid.', 'error');
+        }
+        localStorage.setItem(CUSTOM_API_BASE_KEY, norm);
+        setBanner('customApiStatusBanner', `Disimpan (${norm}). Memuat ulang...`, 'ok');
+        setTimeout(() => window.location.reload(), 400);
+      });
+      document.getElementById('resetCustomApiBtn')?.addEventListener('click', () => {
+        localStorage.removeItem(CUSTOM_API_BASE_KEY);
+        const input = document.getElementById('customApiBaseInput');
+        if (input) input.value = '';
+        setBanner('customApiStatusBanner', 'Kembali ke Same-Origin. Memuat ulang...', 'ok');
+        setTimeout(() => window.location.reload(), 400);
+      });
+
       // DoH Settings Buttons
       document.getElementById('testDohBtn')?.addEventListener('click', async () => {
         setBanner('dohStatusBanner', 'Menguji DNS-over-HTTPS...', 'warn');
         try {
-          const res = await fetch('/api/settings/doh/test', {
+          const res = await apiFetch('/api/settings/doh/test', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ provider: state.selectedDohProvider })
@@ -6691,7 +6817,7 @@
         btn.textContent = 'Menerapkan...';
         setBanner('dohStatusBanner', 'Menyimpan DoH & memuat ulang browser scraper...', 'warn');
         try {
-          const res = await fetch('/api/settings/doh', {
+          const res = await apiFetch('/api/settings/doh', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ provider: state.selectedDohProvider })
@@ -6714,7 +6840,7 @@
         if (!identifier || !password) return setBanner('authStatusBanner', 'Email dan Password wajib diisi.', 'warn');
         setBanner('authStatusBanner', 'Sedang masuk ke akun IDLIX...', 'warn');
         try {
-          const res = await fetch('/api/auth/login', {
+          const res = await apiFetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ identifier, password })
@@ -6736,7 +6862,7 @@
       });
       document.getElementById('authLogoutBtn')?.addEventListener('click', async () => {
         try {
-          await fetch('/api/auth/logout', { method: 'POST' });
+          await apiFetch('/api/auth/logout', { method: 'POST' });
           loadAuthSettings();
           showToast('Sesi akun IDLIX keluar.');
         } catch (_) {}
@@ -6748,7 +6874,7 @@
         const apiKey = document.getElementById('subdlKeyInput').value.trim();
         setBanner('subdlStatusBanner', 'Menguji SubDL API Key...', 'warn');
         try {
-          const res = await fetch('/api/settings/subdl/test', {
+          const res = await apiFetch('/api/settings/subdl/test', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(apiKey ? { apiKey } : {})
@@ -6762,7 +6888,7 @@
       document.getElementById('saveSubdlBtn')?.addEventListener('click', async () => {
         const apiKey = document.getElementById('subdlKeyInput').value.trim();
         try {
-          await fetch('/api/settings/subdl', {
+          await apiFetch('/api/settings/subdl', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ apiKey })
@@ -6776,7 +6902,7 @@
       });
       document.getElementById('resetSubdlBtn')?.addEventListener('click', async () => {
         try {
-          await fetch('/api/settings/subdl', {
+          await apiFetch('/api/settings/subdl', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ reset: true })
@@ -6812,7 +6938,7 @@
       document.getElementById('runGitUpdateBtn')?.addEventListener('click', async () => {
         setBanner('gitStatusBanner', 'Menarik update dari GitHub...', 'warn');
         try {
-          const res = await fetch('/api/system/git-update', { method: 'POST' });
+          const res = await apiFetch('/api/system/git-update', { method: 'POST' });
           const data = await res.json();
           setBanner('gitStatusBanner', data.message || 'Selesai', data.success ? (data.restartRequired ? 'warn' : 'ok') : 'error');
         } catch (err) {

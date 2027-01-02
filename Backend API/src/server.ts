@@ -53,6 +53,9 @@ const fastify = Fastify({
 async function main() {
   await fastify.register(cors, {
     origin: true,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   });
 
   const port = parseInt(process.env.PORT || '5376', 10);
