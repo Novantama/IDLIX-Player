@@ -71,6 +71,8 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
     .btn-green:hover { background: #047857; }
     .btn-purple { background: #7c3aed; color: white; }
     .btn-purple:hover { background: #6d28d9; }
+    .btn-apple { background: #f3f4f6; color: #111827; }
+    .btn-apple:hover { background: #ffffff; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .update-status { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px; background: #0f111a; border: 1px solid #1f2333; color: #9ca3af; display: none; line-height: 1.45; }
 
@@ -97,10 +99,10 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
     <!-- LAN IP Connection Card -->
     <div class="card">
       <div class="card-title">
-        <span>🌐</span> Local Network Connection (Android TV & Mobile)
+        <span>🌐</span> Local Network Connection (Android TV, Android Mobile & iPhone / iPad)
       </div>
       <p class="instruction" style="margin-bottom: 12px;">
-        Hubungkan <strong>Android TV</strong> atau <strong>HP Android</strong> Anda ke server ini menggunakan URL berikut:
+        Hubungkan <strong>Android TV</strong>, <strong>HP Android</strong>, atau <strong>iPhone / iPad (iOS)</strong> Anda ke server ini menggunakan URL berikut:
       </p>
       <div class="ip-box">
         ${ipBadges}
@@ -134,7 +136,7 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
           <div class="feature-icon">🔄</div>
           <div class="feature-text">
             <h4>Dynamic Domain Follower</h4>
-            <p>Otomatis melacak dan mengikuti redirect domain upstream IDLIX (z2 ke z3) tanpa jeda.</p>
+            <p>Otomatis melacak dan mengikuti redirect domain upstream IDLIX (contoh: z4.idlixku.com) tanpa jeda.</p>
           </div>
         </div>
         <div class="feature-item">
@@ -167,6 +169,7 @@ export function renderDashboardHtml(port: number, startTime: Date): string {
         <a href="/player" target="_blank" class="btn btn-green">🍿 Buka Web Player / PWA</a>
         <a href="/api/update/apk/tv" class="btn btn-primary">📺 Download TV APK (LAN)</a>
         <a href="/api/update/apk/mobile" class="btn btn-blue">📱 Download Mobile APK (LAN)</a>
+        <a href="/api/update/ipa/ios" class="btn btn-apple">🍎 Download iOS / iPadOS IPA</a>
         <button id="btnGithubUpdate" type="button" class="btn btn-purple" onclick="triggerGithubUpdate()">⬇️ Update dari GitHub</button>
       </div>
       <div id="gitUpdateStatus" class="update-status"></div>

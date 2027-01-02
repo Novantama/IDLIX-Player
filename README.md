@@ -4,20 +4,21 @@
 
 <br />
 
-<sub>ANDROID TV &nbsp;•&nbsp; ANDROID MOBILE &nbsp;•&nbsp; WEB PLAYER &nbsp;•&nbsp; SELF-HOSTED GATEWAY</sub>
+<sub>ANDROID TV &nbsp;•&nbsp; ANDROID MOBILE &nbsp;•&nbsp; iPHONE & iPAD (iOS) &nbsp;•&nbsp; WEB PLAYER &nbsp;•&nbsp; SELF-HOSTED GATEWAY</sub>
 
 # IDLIX Player
 
-### Nonton film & serial di TV, HP, dan laptop — tanpa popup iklan, tanpa kursor remote, dan jalan meski offline.
+### Nonton film & serial di TV, HP, iPhone/iPad, dan laptop — tanpa popup iklan, tanpa kursor remote, dan jalan meski offline.
 
-Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk HP) yang langsung **Plug & Play** tanpa server — plus opsi **Fastify Media Gateway & Web Player** self-hosted bagi yang ingin kontrol penuh di jaringan lokal atau VPS.
+Tiga aplikasi native (**Leanback D-Pad** untuk Android TV, **Material 3** untuk Android Mobile, dan **SwiftUI + AVPlayer** untuk iPhone & iPad) yang langsung **Plug & Play** tanpa server — plus opsi **Fastify Media Gateway & Web Player / PWA** self-hosted bagi yang ingin kontrol penuh di jaringan lokal atau VPS.
 
 <br />
 
 <p>
   <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.4-e50914?style=for-the-badge&logo=github" alt="Latest Release v2.0.4" /></a>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-TV%20%7C%20Mobile%20%7C%20Web-00c853?style=for-the-badge&logo=android" alt="Platforms" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-TV%20%7C%20Android%20%7C%20iOS%20%7C%20Web-00c853?style=for-the-badge" alt="Platforms" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin Compose" /></a>
+  <a href="app-ios/"><img src="https://img.shields.io/badge/SwiftUI-iOS%2016%2B%20%2F%20iPadOS-0A84FF?style=for-the-badge&logo=swift" alt="SwiftUI iOS" /></a>
   <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Gateway-Fastify%20TS-ff6d00?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
   <a href="docker-compose.yml"><img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker" alt="Docker Ready" /></a>
   <a href="https://github.com/Novantama/IDLIX-Player/actions"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions" alt="CI Build" /></a>
@@ -29,6 +30,8 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
   <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-TV-v2.0.4.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v2.0.4_(4,1_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
   &nbsp;
   <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-Mobile-v2.0.4.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v2.0.4_(4,4_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
+  &nbsp;
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-iOS-v2.0.4-unsigned.ipa"><img src="https://img.shields.io/badge/⬇_Unduh_IPA_iOS%2FiPadOS-v2.0.4_(1,4_MB)-111827?style=for-the-badge&logo=apple" alt="Unduh IPA iOS/iPadOS" /></a>
 </p>
 
 <p>
@@ -77,6 +80,7 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 | :--- | :---: | :--- | :---: | :---: |
 | **Android TV / Google TV** | **v2.0.4** | [`Idlix-TV-v2.0.4.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-TV-v2.0.4.apk) | 4,1 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.4-success) |
 | **Android Mobile (HP / Tablet)** | **v2.0.4** | [`Idlix-Mobile-v2.0.4.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-Mobile-v2.0.4.apk) | 4,4 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.4-success) |
+| **iPhone / iPad (iOS 16+, unsigned)** | **v2.0.4** | [`Idlix-iOS-v2.0.4-unsigned.ipa`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-iOS-v2.0.4-unsigned.ipa) | 1,4 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.4-success) |
 | **Backend API & Web Player** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Sudah terpasang versi lama?** Buka **Pengaturan → Cek Update** langsung dari TV atau HP — manifest versi dan tautan unduhan dibaca otomatis dari [`releases.ini`](releases.ini).
@@ -101,9 +105,16 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 - **Gesture Sentuh Praktis** — Double-tap kiri/kanan untuk mundur/maju 10 detik, geser vertikal kiri untuk kecerahan, dan kanan untuk volume.
 - **Akun, Sesi & SubDL BYOK** — Halaman **Akun** menampilkan profil, tier/resolusi, dan kontrol sesi perangkat aktif; pengaturan SubDL memisahkan key bawaan dari API key pribadi Anda.
 
+### 🍎 iPhone & iPad Client (`app-ios`)
+- **Native SwiftUI + AVPlayer (iOS 16.0+, Tanpa Library Pihak Ketiga)** — Ringan (~1,4 MB), dengan layout adaptif: `TabView` 5 tab untuk iPhone dan `NavigationSplitView` sidebar untuk iPad.
+- **Hybrid Mode (Direct & Backend API)** — Langsung terhubung ke `https://z4.idlixku.com` dengan failover mirror otomatis (`UpstreamResolver`) dan fallback verifikasi **Cloudflare Turnstile** via `WKWebView`, atau arahkan ke Backend API lokal/VPS (`:5376`).
+- **Fitur Setara v2.0.4** — Hero Carousel, Continue Watching & Daftar Saya online, Rekomendasi Untukmu, Top 10 Film & Serial (`#1`–`#10`), baris kurasi, Multi-Profil + PIN, Notifikasi rilis baru, dan manajemen sesi perangkat aktif.
+- **Pemutar Native Lengkap** — Picture-in-Picture (PiP), AirPlay (`AVRoutePickerView`), kecepatan `0.25x–5x`, HLS token query-preserving (`AVAssetResourceLoaderDelegate`), Auto-Refresh Claim, subtitle overlay kustom, dan **SubDL BYOK** (ekstraksi ZIP native via `Compression`).
+- **Sideload Mudah** — Unduh [`Idlix-iOS-v2.0.4-unsigned.ipa`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-iOS-v2.0.4-unsigned.ipa) dan pasang lewat **AltStore**, **SideStore**, **Sideloadly**, atau **TrollStore**. Panduan lengkap di [`app-ios/README.md`](app-ios/README.md).
+
 ### 🖥️ Backend API Gateway & Web Player (`Backend API`)
-- **Web Player / PWA Desktop & Mobile (`/player`)** — Buka `http://localhost:5376/player` (atau pasang sebagai **Progressive Web App** standalone di Windows, macOS, dan iOS) dengan fitur setara v2.0.4: Continue Watching & Daftar Saya online, **Rekomendasi Untukmu**, **Top 10 Trending (`#1`–`#10`)** & beranda kurasi, **Multi-Profil Tontonan** (termasuk PIN), **Notifikasi & badge belum dibaca**, **Auto-Refresh Stream Claim**, kontrol **Kecepatan 0.25x–5x**, serta drawer **Opsi Player** (Kualitas HLS, Track Audio, Lompat Waktu, Info Video).
-- **Live Dashboard (`/`)** — Pantau status sesi upstream, alamat IP jaringan lokal untuk klien TV/HP, pengaturan DoH/SubDL, serta tombol **Cek & Update 1-Klik** langsung dari GitHub.
+- **Web Player / PWA Desktop & Mobile (`/player`)** — Buka `http://localhost:5376/player` (atau pasang sebagai **Progressive Web App** standalone di Windows, macOS, dan iOS) dengan fitur setara v2.0.4: Continue Watching & Daftar Saya online, **Rekomendasi Untukmu**, **Top 10 Trending (`#1`–`#10`)** & beranda kurasi, **Multi-Profil Tontonan** (termasuk PIN), **Notifikasi & badge belum dibaca**, **Auto-Refresh Stream Claim**, kontrol **Kecepatan 0.25x–5x**, drawer **Opsi Player** (Kualitas HLS, Track Audio, Lompat Waktu, Info Video), serta pengaturan **Custom Backend / Proxy URL (VPS / Cloudflare Worker)** (juga via query `?api=https://...`).
+- **Live Dashboard (`/`)** — Pantau status sesi upstream, alamat IP jaringan lokal untuk klien TV/HP/iOS, tombol unduhan **TV APK**, **Mobile APK**, dan **iOS / iPadOS IPA** (`/api/update/ipa/ios`), pengaturan DoH/SubDL, serta tombol **Cek & Update 1-Klik** langsung dari GitHub.
 - **Full Auth & Playback Proxy** — Mendukung proxy endpoint autentikasi penuh (`/api/auth/me`, `/refresh`, `/logout`, `/sessions`, `/sessions/revoke`, `/sessions/logout-others`), upstream terbaru `z4.idlixku.com`, dan penerusan token verifikasi Turnstile.
 - **Siap Jalan di Mana Saja** — Windows (1-klik `.bat`), Linux / Raspberry Pi (`systemd` 24/7), atau VPS via **Docker Compose**.
 
@@ -183,6 +194,7 @@ flowchart TD
     subgraph ClientDevices ["Perangkat Klien"]
         TV["Android TV (app-tv)<br>ExoPlayer + Leanback + Channels + :verify"]
         Mobile["Android Mobile (app-mobile)<br>ExoPlayer + Material 3 + Offline HLS + :verify"]
+        iOS["iPhone & iPad (app-ios)<br>SwiftUI + AVPlayer + PiP/AirPlay + Turnstile"]
     end
 
     subgraph LocalBackend ["Laptop / PC / Raspberry Pi / VPS (Port 5376)"]
@@ -200,6 +212,7 @@ flowchart TD
 
     TV -->|"1. Auto-Detect Server (:5376)"| Server
     Mobile -->|"1. Auto-Detect Server (:5376)"| Server
+    iOS -->|"1. Auto-Detect Server (:5376)"| Server
 
     Server <--> Cache
     Server <--> Engine
@@ -270,12 +283,13 @@ IDLIX-Player/
 ├── Backend API/                # Fastify TypeScript Gateway, Dashboard & Web Player
 ├── app-tv/                     # Native Android TV (Leanback, Channels, Watch Next, Account)
 ├── app-mobile/                 # Native Android Mobile (Material 3, PiP, Offline HLS, Account)
+├── app-ios/                    # Native iPhone & iPad (SwiftUI, AVPlayer, PiP, AirPlay, XcodeGen)
 ├── core/
 │   ├── data/                   # Shared Retrofit API, Auth/CookieJar, DoH, Auto-Detect & Stores
 │   └── player-ui/              # Shared Subtitle Overlay, Position Editor & Turnstile (:verify)
 ├── docs/                       # Panduan instalasi TV & Linux/VPS
-├── APK_Installers/             # Folder output APK lokal (diabaikan git)
-└── .github/workflows/          # CI/CD GitHub Actions (JDK 21)
+├── APK_Installers/             # Folder output APK/IPA lokal (diabaikan git)
+└── .github/workflows/          # CI/CD GitHub Actions (Android JDK 21 & iOS macos-latest)
 ```
 
 ---
@@ -298,11 +312,14 @@ IDLIX-Player/
 
 # Build Backend API TypeScript
 cd "Backend API" && npm run build
+
+# Generate & buka project iOS/iPadOS (khusus macOS dengan XcodeGen)
+cd app-ios && xcodegen generate && open IdlixIOS.xcodeproj
 ```
 
 > **Penandatanganan Release Lokal:** Gradle membaca `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword` dari `local.properties` (atau env var `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` di CI). Jika tidak dikonfigurasi, build Release lokal otomatis fallback ke debug keystore default Android agar tetap menghasilkan APK yang siap dipasang.
 
-Setiap push ke branch `main` otomatis menjalankan unit test dan build Release APK melalui CI di [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) menggunakan Ubuntu & JDK 21 Temurin.
+Setiap push ke branch `main` otomatis menjalankan unit test dan build Release APK melalui [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) (Ubuntu & JDK 21 Temurin), serta build & pengujian **iOS/iPadOS unsigned `.ipa`** melalui [`.github/workflows/build-ios.yml`](.github/workflows/build-ios.yml) (`macos-latest`, otomatis diunggah ke GitHub Release yang sesuai).
 
 ---
 
@@ -320,7 +337,7 @@ File disimpan di penyimpanan internal aplikasi (<code>filesDir/offline_downloads
 <p>
 1. Pastikan server backend sedang aktif (<code>1-JALANKAN-SERVER.bat</code> / <code>./run-server.sh</code> / Docker).<br>
 2. Cek konfigurasi <code>.env</code> di server (default upstream: <code>https://z4.idlixku.com</code>).<br>
-3. Pastikan aplikasi TV/HP sudah diperbarui ke <strong>v1.0.18</strong>.<br>
+3. Pastikan aplikasi TV/HP/iOS sudah diperbarui ke <strong>v2.0.4</strong>.<br>
 4. Jika muncul kendala blokir ISP, ubah provider <strong>DNS-over-HTTPS</strong> di Pengaturan ke Cloudflare atau AdGuard.
 </p>
 </details>
@@ -338,6 +355,13 @@ File disimpan di penyimpanan internal aplikasi (<code>filesDir/offline_downloads
 <summary><strong>Bisa menonton langsung di laptop tanpa HP atau TV?</strong></summary>
 <p>
 Bisa. Saat server aktif, buka <a href="http://localhost:5376/player">http://localhost:5376/player</a> di browser laptop Anda.
+</p>
+</details>
+
+<details>
+<summary><strong>Bagaimana cara memasang versi iPhone / iPad (`.ipa` unsigned)?</strong></summary>
+<p>
+Unduh <code>Idlix-iOS-v2.0.4-unsigned.ipa</code> dari <a href="https://github.com/Novantama/IDLIX-Player/releases/latest">GitHub Releases</a> (atau tombol <strong>Download iOS / iPadOS IPA</strong> di Dashboard Backend), lalu sideload ke iPhone atau iPad menggunakan <strong>AltStore</strong>, <strong>SideStore</strong>, <strong>Sideloadly</strong>, atau <strong>TrollStore</strong>.
 </p>
 </details>
 

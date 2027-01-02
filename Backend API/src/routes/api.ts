@@ -993,18 +993,21 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       iniFound: boolean;
       tv: { version?: string; link?: string };
       mobile: { version?: string; link?: string };
-    } = { iniFound: false, tv: {}, mobile: {} };
+      ios: { version?: string; link?: string };
+    } = { iniFound: false, tv: {}, mobile: {}, ios: {} };
 
     if (!fs.existsSync(iniPath)) return result;
     result.iniFound = true;
     const lines = fs.readFileSync(iniPath, 'utf-8').split(/\r?\n/);
-    let section: 'tv' | 'mobile' | null = null;
+    let section: 'tv' | 'mobile' | 'ios' | null = null;
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (/^\[TV\]$/i.test(line)) {
         section = 'tv';
       } else if (/^\[Mobile\]$/i.test(line)) {
         section = 'mobile';
+      } else if (/^\[iOS\]$/i.test(line)) {
+        section = 'ios';
       } else if (line.startsWith('[')) {
         section = null;
       } else if (section) {
@@ -1048,6 +1051,37 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     return null;
   };
 
+  const resolveLocalIpa = (rootDir: string, version?: string) => {
+    const candidateDirs = [
+      path.join(rootDir, 'APK_Installers/iOS'),
+      path.join(rootDir, 'app-ios/build'),
+    ];
+    const cleanVersion = version ? version.replace(/^v/i, '') : undefined;
+
+    for (const dirPath of candidateDirs) {
+      if (!fs.existsSync(dirPath)) continue;
+      if (cleanVersion) {
+        const preferredName = `Idlix-iOS-v${cleanVersion}-unsigned.ipa`;
+        const preferredPath = path.join(dirPath, preferredName);
+        if (fs.existsSync(preferredPath)) {
+          return { filePath: preferredPath, fileName: preferredName };
+        }
+      }
+      const ipaFiles = fs
+        .readdirSync(dirPath)
+        .filter((name) => name.toLowerCase().endsWith('.ipa'))
+        .map((name) => {
+          const fullPath = path.join(dirPath, name);
+          return { filePath: fullPath, fileName: name, mtimeMs: fs.statSync(fullPath).mtimeMs };
+        })
+        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+      if (ipaFiles.length > 0) {
+        return { filePath: ipaFiles[0].filePath, fileName: ipaFiles[0].fileName };
+      }
+    }
+    return null;
+  };
+
   // Serve releases.ini to Android TV & Mobile
   fastify.get('/api/update/releases.ini', async (_req, reply) => {
     const rootDir = resolveProjectRoot();
@@ -1087,12 +1121,33 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     return reply.send(fs.createReadStream(localApk.filePath));
   });
 
+  // Stream local iOS IPA if available, otherwise redirect to latest GitHub Release IPA
+  const handleIosIpaDownload = async (_req: any, reply: any) => {
+    const rootDir = resolveProjectRoot();
+    const ini = parseReleasesIni(rootDir);
+    const localIpa = resolveLocalIpa(rootDir, ini.ios.version);
+    if (localIpa && fs.existsSync(localIpa.filePath)) {
+      const stat = fs.statSync(localIpa.filePath);
+      reply.header('Content-Type', 'application/octet-stream');
+      reply.header('Content-Disposition', `attachment; filename="${localIpa.fileName}"`);
+      reply.header('Content-Length', stat.size);
+      return reply.send(fs.createReadStream(localIpa.filePath));
+    }
+    const cloudUrl =
+      ini.ios.link ||
+      'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-iOS-v2.0.4-unsigned.ipa';
+    return reply.redirect(cloudUrl);
+  };
+  fastify.get('/api/update/ipa/ios', handleIosIpaDownload);
+  fastify.get('/api/update/ios', handleIosIpaDownload);
+
   // Status check for auto-update configuration
   fastify.get('/api/update/status', async (req, reply) => {
     const rootDir = resolveProjectRoot();
     const ini = parseReleasesIni(rootDir);
     const tvApk = resolveLocalApk(rootDir, 'tv', ini.tv.version);
     const mobileApk = resolveLocalApk(rootDir, 'mobile', ini.mobile.version);
+    const iosIpa = resolveLocalIpa(rootDir, ini.ios.version);
 
     const host = req.headers.host || 'localhost:5376';
     const protocol = req.headers['x-forwarded-proto'] || 'http';
@@ -1104,12 +1159,17 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
       tv: {
         apkFound: Boolean(tvApk),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/tv`,
-        cloudDownloadUrl: ini.tv.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-TV-v2.0.1.apk'
+        cloudDownloadUrl: ini.tv.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-TV-v2.0.4.apk'
       },
       mobile: {
         apkFound: Boolean(mobileApk),
         localDownloadUrl: `${protocol}://${host}/api/update/apk/mobile`,
-        cloudDownloadUrl: ini.mobile.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.1/Idlix-Mobile-v2.0.1.apk'
+        cloudDownloadUrl: ini.mobile.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-Mobile-v2.0.4.apk'
+      },
+      ios: {
+        ipaFound: Boolean(iosIpa),
+        localDownloadUrl: `${protocol}://${host}/api/update/ipa/ios`,
+        cloudDownloadUrl: ini.ios.link || 'https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-iOS-v2.0.4-unsigned.ipa'
       }
     };
   });

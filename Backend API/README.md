@@ -1,13 +1,15 @@
 # IDLIX Player - Backend API Gateway & Media Proxy Service
 
-High-performance media gateway and streaming proxy for **IDLIX Player** (Android TV & Android Mobile).
-By running this backend service, the Android apps run 100% native Kotlin with minimal memory footprint and hardware-accelerated ExoPlayer streaming.
+High-performance media gateway and streaming proxy for **IDLIX Player** (Android TV, Android Mobile, iPhone & iPad, dan Web Player PWA).
+By running this backend service, the native apps and PWA run fast with minimal memory footprint and hardware-accelerated streaming.
 
 ## Fitur Utama
 1. **Media Gateway Service**: Mengelola katalog konten, metadata film, serial TV, dan sesi pemutaran HLS berkecepatan tinggi.
-2. **In-Memory Caching (LRU)**: Menyimpan cache data katalog di RAM (15-30 menit) sehingga respons ke Android TV & Mobile instan (<15ms) dan hemat bandwidth.
+2. **In-Memory Caching (LRU)**: Menyimpan cache data katalog di RAM (15-30 menit) sehingga respons ke klien TV, Android, iOS & Web instan (<15ms) dan hemat bandwidth.
 3. **All-in-One Playback Resolver**: Menyediakan endpoint `/api/playback/resolve` yang menangani inisiasi sesi video dan mengembalikan URL playlist master HLS siap putar beserta subtitle Bahasa Indonesia.
-4. **Ringan & Hemat RAM**: Dirancang dengan konsumsi memori rendah (<1GB RAM) yang sangat efisien dijalankan di laptop lokal maupun server VPS.
+4. **Live Dashboard & Unduhan Klien**: Halaman `/` menyediakan tombol unduhan **TV APK**, **Mobile APK**, dan **iOS / iPadOS IPA** (`/api/update/ipa/ios` — otomatis stream file lokal atau redirect ke GitHub Releases).
+5. **PWA Cross-Origin Ready**: CORS dikonfigurasi dengan `credentials: true` sehingga Web Player PWA statis bisa diarahkan ke VPS/Worker lewat pengaturan **Custom Backend / Proxy URL** (atau `?api=https://...`).
+6. **Ringan & Hemat RAM**: Dirancang dengan konsumsi memori rendah (<1GB RAM) yang sangat efisien dijalankan di laptop lokal maupun server VPS.
 
 ---
 
@@ -61,4 +63,8 @@ By running this backend service, the Android apps run 100% native Kotlin with mi
 - `GET /api/watch/play-info/:contentType/:id` : Info pemutaran media
 - `POST /api/watch/session/claim` : Inisiasi sesi pemutaran
 - `POST /watch/session/redeem` : Sesi playlist HLS
+- `GET /player` : Web Player / PWA (mendukung custom Backend/Proxy URL via Pengaturan atau `?api=`)
+- `GET /api/update/status` : Status versi & tautan unduhan TV APK, Mobile APK, dan iOS IPA
+- `GET /api/update/apk/:platform` : Unduh APK lokal (`tv` / `mobile`)
+- `GET /api/update/ipa/ios` : Unduh iOS/iPadOS `.ipa` (file lokal atau redirect ke GitHub Release terbaru)
 - `GET /api/playback/resolve?contentType=:type&contentId=:id&contentTitle=:title` : Resolusi tuntas playlist video HLS & subtitle
