@@ -134,12 +134,12 @@ final class IdlixRepository {
         var targetId = contentId
 
         if contentType == "tv_series" || contentType == "series" {
-            if let series = await getSeriesDetail(contentId) {
+            if let series = await getSeriesDetail(slug: contentId) {
                 if let firstEp = series.defaultSeason?.episodes.first {
                     targetType = "episode"
                     targetId = firstEp.id
                 } else if let firstSeason = series.seasons.first,
-                          let epResp = await getEpisodeDetail(series.slug, firstSeason.seasonNumber, 1),
+                          let epResp = await getEpisodeDetail(slug: series.slug, season: firstSeason.seasonNumber, episode: 1),
                           let ep = epResp.episode {
                     targetType = "episode"
                     targetId = ep.id

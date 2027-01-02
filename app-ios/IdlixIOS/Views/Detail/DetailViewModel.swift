@@ -80,7 +80,7 @@ final class DetailViewModel: ObservableObject {
         let isSeriesType = (contentType == "tv_series" || contentType == "series" || contentType == "episode")
 
         if isSeriesType {
-            guard let detail = await repo.getSeriesDetail(slug) else {
+            guard let detail = await repo.getSeriesDetail(slug: slug) else {
                 detailError = "Gagal memuat detail serial TV."
                 isLoadingDetail = false
                 return
@@ -105,7 +105,7 @@ final class DetailViewModel: ObservableObject {
             var loadedEps: [EpisodeItem] = []
             if let def = detail.defaultSeason, def.seasonNumber == targetSeason.seasonNumber, !def.episodes.isEmpty {
                 loadedEps = def.episodes
-            } else if let epResp = await repo.getEpisodeDetail(detail.slug, targetSeason.seasonNumber, resumeEpisode ?? 1) {
+            } else if let epResp = await repo.getEpisodeDetail(slug: detail.slug, season: targetSeason.seasonNumber, episode: resumeEpisode ?? 1) {
                 loadedEps = epResp.season?.episodes ?? []
             }
             episodes = loadedEps
@@ -120,7 +120,7 @@ final class DetailViewModel: ObservableObject {
                 playEpisode(series: detail, seasonNumber: targetSeason.seasonNumber, episode: matchedEp)
             }
         } else {
-            guard let detail = await repo.getMovieDetail(slug) else {
+            guard let detail = await repo.getMovieDetail(slug: slug) else {
                 detailError = "Gagal memuat detail film."
                 isLoadingDetail = false
                 return
@@ -151,7 +151,7 @@ final class DetailViewModel: ObservableObject {
             return
         }
         episodes = []
-        if let epResp = await repo.getEpisodeDetail(series.slug, season.seasonNumber, 1) {
+        if let epResp = await repo.getEpisodeDetail(slug: series.slug, season: season.seasonNumber, episode: 1) {
             episodes = epResp.season?.episodes ?? []
             selectedEpisode = episodes.first
         }
@@ -254,7 +254,7 @@ final class DetailViewModel: ObservableObject {
         Task {
             let sorted = series.seasons.sorted { $0.seasonNumber < $1.seasonNumber }
             if let nextSeason = sorted.first(where: { $0.seasonNumber > seasonNumber }),
-               let epResp = await repo.getEpisodeDetail(series.slug, nextSeason.seasonNumber, 1),
+               let epResp = await repo.getEpisodeDetail(slug: series.slug, season: nextSeason.seasonNumber, episode: 1),
                let firstEp = epResp.season?.episodes.first ?? epResp.episode {
                 self.nextEpisode = NextEpisodeInfo(
                     episode: firstEp,
