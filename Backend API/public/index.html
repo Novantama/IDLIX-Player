@@ -4234,7 +4234,13 @@
     // Progressive Web App (PWA) Support
     // =============================================
     function isRunningStandalone() {
-      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      return (
+        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        window.navigator.standalone === true
+      );
     }
 
     function updatePwaUi() {
@@ -5093,12 +5099,28 @@
       }
     }
 
+    function formatUserPlan(user) {
+      if (!user || typeof user !== 'object') return 'Standard';
+      const p = user.plan;
+      if (p && typeof p === 'object') {
+        const name = String(p.name || p.type || p.slug || '').trim();
+        const quality = String(p.quality || '').trim();
+        if (name && quality) return `${name} • ${quality}`;
+        if (name) return name;
+      } else if (typeof p === 'string' && p.trim()) {
+        return p.trim();
+      }
+      if (user.subscription?.planName) return String(user.subscription.planName).trim();
+      if (user.tier) return String(user.tier).trim();
+      return 'Standard';
+    }
+
     async function loadAuthSettings() {
       try {
         const res = await fetchJson('/api/auth/status');
         if (res.isLoggedIn && res.user) {
           const uname = res.user.username || res.user.email || res.identifier || 'Aktif';
-          const plan = res.user.plan || 'Standard';
+          const plan = formatUserPlan(res.user);
           setBanner('authStatusBanner', `Login aktif sebagai ${uname} (Paket: ${plan})`, 'ok');
           const emailEl = document.getElementById('authEmailInput');
           if (emailEl && !emailEl.value && (res.user.email || res.identifier)) {

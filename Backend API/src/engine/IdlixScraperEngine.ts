@@ -319,7 +319,9 @@ export class IdlixScraperEngine {
       });
 
       if (result.status === 200 && result.data?.user) {
-        console.log(`[ScraperEngine] Successfully logged in as: ${result.data.user.username || result.data.user.email} (tier: ${result.data.user.plan || 'free'})`);
+        const p = result.data.user.plan;
+        const planLabel = typeof p === 'object' && p !== null ? (p.name || p.type || p.slug || 'free') : (p || 'free');
+        console.log(`[ScraperEngine] Successfully logged in as: ${result.data.user.username || result.data.user.email} (tier: ${planLabel})`);
         this.isLoggedIn = true;
         this.loggedUser = result.data.user;
         return true;
