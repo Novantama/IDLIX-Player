@@ -5,6 +5,7 @@ import com.idlix.data.api.ApiClient
 import com.idlix.data.api.IdlixApiService
 import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.WatchHistoryStore
+import com.idlix.data.model.RecommendationItem
 import com.idlix.data.model.WatchHistoryItem
 import com.idlix.data.model.WatchProgressUpdateRequest
 import kotlinx.coroutines.CancellationException
@@ -254,6 +255,22 @@ class WatchProgressSyncRepository(
                 throw e
             } catch (_: Exception) {
             }
+        }
+    }
+
+    suspend fun fetchRecommendations(): List<RecommendationItem> = withContext(Dispatchers.IO) {
+        if (!isAuthenticatedProvider()) return@withContext emptyList()
+        try {
+            val resp = idlixApi.getWatchRecommendations()
+            if (resp.isSuccessful) {
+                resp.body()?.items?.filter { it.id.isNotBlank() && it.slug.isNotBlank() } ?: emptyList()
+            } else {
+                emptyList()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

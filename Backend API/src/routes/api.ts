@@ -1187,6 +1187,87 @@ export const apiRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =>
     return reply.status(res.status).send(res.data);
   });
 
+  fastify.post('/api/watch/session/refresh-claim', async (req, reply) => {
+    const res = await engine.refreshPlaybackClaim(req.body || {});
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.get('/api/watch-progress/recommendations', async (_req, reply) => {
+    const res = await engine.getWatchRecommendations();
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.get<{ Params: { username: string }; Querystring: { page?: string; limit?: string } }>(
+    '/api/users/:username/watchlist',
+    async (req, reply) => {
+      const page = Number(req.query.page || 1) || 1;
+      const limit = Number(req.query.limit || 40) || 40;
+      const res = await engine.getUserWatchlist(req.params.username, page, limit);
+      return reply.status(res.status).send(res.data);
+    }
+  );
+
+  fastify.post('/api/watchlist', async (req, reply) => {
+    const res = await engine.addToWatchlist(req.body || {});
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.delete('/api/watchlist', async (req, reply) => {
+    const res = await engine.removeFromWatchlist(req.body || {});
+    return reply.status(res.status).send(res.data);
+  });
+
+  // #4 Curated Homepage & Top 10 Trending Ranks
+  fastify.get<{ Querystring: { view?: string } }>('/api/homepage', async (req, reply) => {
+    const view = req.query.view || 'web-v1';
+    const res = await engine.getHomepage(view);
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.get('/api/trending/ranks', async (_req, reply) => {
+    const res = await engine.getTrendingRanks();
+    return reply.status(res.status).send(res.data);
+  });
+
+  // #5 Multi-Viewing Profiles
+  fastify.get('/api/viewing-profiles', async (_req, reply) => {
+    const res = await engine.getViewingProfiles();
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.post('/api/viewing-profiles/select', async (req, reply) => {
+    const res = await engine.selectViewingProfile(req.body || {});
+    return reply.status(res.status).send(res.data);
+  });
+
+  // #6 Signals & Notifications
+  fastify.get('/api/me/signals', async (_req, reply) => {
+    const res = await engine.getUserSignals();
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.get<{ Querystring: { limit?: string; filter?: string } }>('/api/notifications', async (req, reply) => {
+    const limit = Number(req.query.limit || 25) || 25;
+    const filter = req.query.filter || 'all';
+    const res = await engine.getNotifications(limit, filter);
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.post<{ Params: { id: string } }>('/api/notifications/:id/read', async (req, reply) => {
+    const res = await engine.markNotificationRead(req.params.id);
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.post('/api/notifications/read-all', async (_req, reply) => {
+    const res = await engine.markAllNotificationsRead();
+    return reply.status(res.status).send(res.data);
+  });
+
+  fastify.delete<{ Params: { id: string } }>('/api/notifications/:id', async (req, reply) => {
+    const res = await engine.dismissNotification(req.params.id);
+    return reply.status(res.status).send(res.data);
+  });
+
   // ==========================================
   // DNS-over-HTTPS (DoH) Settings & Diagnostics
   // ==========================================

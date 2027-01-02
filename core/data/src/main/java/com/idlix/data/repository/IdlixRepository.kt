@@ -7,6 +7,7 @@ import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.model.ApiErrorResponse
 import com.idlix.data.model.ClaimRequest
 import com.idlix.data.model.ClaimResponse
+import com.idlix.data.model.CuratedRow
 import com.idlix.data.model.EpisodeResponse
 import com.idlix.data.model.MovieDetail
 import com.idlix.data.model.MovieItem
@@ -14,6 +15,7 @@ import com.idlix.data.model.MovieListResponse
 import com.idlix.data.model.PlayInfoResponse
 import com.idlix.data.model.PlaybackVerificationChallenge
 import com.idlix.data.model.RedeemRequest
+import com.idlix.data.model.RefreshClaimRequest
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SearchResultItem
 import com.idlix.data.model.SeriesDetail
@@ -117,6 +119,59 @@ class IdlixRepository(
             idlixApi.getSeries(page = 1, limit = 20, genre = genreSlug).data
         } catch (e: Exception) {
             emptyList()
+        }
+    }
+
+    suspend fun getHomepageCurated(): Pair<List<MovieItem>, List<CuratedRow>> = withContext(Dispatchers.IO) {
+        try {
+            val resp = idlixApi.getHomepage(view = "web-v1")
+            if (!resp.isSuccessful) return@withContext emptyList<MovieItem>() to emptyList()
+            val body = resp.body() ?: return@withContext emptyList<MovieItem>() to emptyList()
+            val allSections = body.above + body.below
+            val heroItems = mutableListOf<MovieItem>()
+            val rows = mutableListOf<CuratedRow>()
+            val supportedTypes = setOf("latest_movies", "latest_series", "collection", "network", "latest_episodes")
+
+            for (section in allSections) {
+                val mapped = section.data.mapNotNull { it.toMovieItem() }
+                if (mapped.isEmpty()) continue
+                if (section.type == "featured") {
+                    heroItems.addAll(mapped)
+                } else if (section.type in supportedTypes) {
+                    val rowTitle = section.title?.takeIf { it.isNotBlank() } ?: when (section.type) {
+                        "latest_movies" -> "Film Baru Rilis"
+                        "latest_series" -> "Serial Baru Rilis"
+                        "latest_episodes" -> "Episode Terbaru"
+                        "collection" -> "Koleksi Pilihan"
+                        "network" -> "Original Network"
+                        else -> continue
+                    }
+                    rows.add(
+                        CuratedRow(
+                            id = section.id.ifBlank { section.slug ?: section.type },
+                            title = rowTitle,
+                            type = section.type,
+                            items = mapped.distinctBy { "${it.contentType}:${it.slug}" }
+                        )
+                    )
+                }
+            }
+            heroItems.distinctBy { "${it.contentType}:${it.slug}" } to rows
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList<MovieItem>() to emptyList()
+        }
+    }
+
+    suspend fun getTrendingRankMap(): Map<String, Int> = withContext(Dispatchers.IO) {
+        try {
+            val resp = idlixApi.getTrendingRanks()
+            if (resp.isSuccessful) resp.body()?.toRankMap() ?: emptyMap() else emptyMap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyMap()
         }
     }
 
@@ -535,9 +590,99 @@ class IdlixRepository(
                     maxHeight = claimRes.maxHeight,
                     renewalToken = claimRes.renewalToken,
                     progressToken = claimRes.progressToken,
-                    playbackSessionId = claimRes.playbackSessionId
+                    playbackSessionId = claimRes.playbackSessionId,
+                    claimExpiresAt = claimRes.claimExpiresAt
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Refreshes an expired playback claim using [ResolvedPlayback.renewalToken] without
+     * forcing the user through the countdown gate again.
+     */
+    suspend fun refreshStreamClaim(
+        currentPlayback: ResolvedPlayback,
+        contentType: String,
+        contentId: String,
+        contentTitle: String
+    ): Result<ResolvedPlayback> = withContext(Dispatchers.IO) {
+        val renewal = currentPlayback.renewalToken.trim()
+        if (renewal.isBlank()) {
+            return@withContext Result.failure(Exception("Token pembaruan sesi tidak tersedia."))
+        }
+
+        val resolvedOrigin = ApiClient.getUpstreamOrigin().trimEnd('/')
+        try {
+            val claimResp = idlixApi.refreshClaim(
+                url = "$resolvedOrigin/api/watch/session/refresh-claim",
+                request = RefreshClaimRequest(
+                    renewalToken = renewal,
+                    progressToken = currentPlayback.progressToken.takeIf { it.isNotBlank() }
+                ),
+                origin = resolvedOrigin,
+                referer = "$resolvedOrigin/"
+            )
+
+            if (!claimResp.isSuccessful) {
+                val err = parseApiError(claimResp.errorBody()?.string())
+                return@withContext Result.failure(
+                    Exception(err?.effectiveMessage?.ifBlank { null } ?: "Gagal memperbarui sesi (HTTP ${claimResp.code()})")
+                )
+            }
+
+            val claimRes = claimResp.body()
+            if (claimRes == null || claimRes.kind != "pentos" || claimRes.claim.isBlank()) {
+                return@withContext Result.failure(Exception("Respons pembaruan sesi tidak valid."))
+            }
+
+            val redeemCandidates = buildRedeemCandidateUrls(claimRes.redeemUrl, baseUrl = resolvedOrigin)
+            var redeemRes: com.idlix.data.model.RedeemResponse? = null
+            for (candidateUrl in redeemCandidates) {
+                try {
+                    val res = majorplayApi.redeemPlay(
+                        url = candidateUrl,
+                        referer = "$resolvedOrigin/",
+                        origin = resolvedOrigin,
+                        request = RedeemRequest(claim = claimRes.claim, mode = "browser")
+                    )
+                    if (res.url.isNotBlank()) {
+                        redeemRes = res
+                        break
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+
+            if (redeemRes == null || redeemRes.url.isBlank()) {
+                return@withContext Result.failure(Exception("Gagal mengambil URL HLS baru."))
+            }
+
+            val mergedSubs = LinkedHashMap<String, com.idlix.data.model.SubtitleTrack>()
+            currentPlayback.subtitles.forEach { mergedSubs[it.path] = it }
+            redeemRes.subtitles.forEach { mergedSubs.putIfAbsent(it.path, it) }
+
+            val refreshed = currentPlayback.copy(
+                title = claimRes.title.ifBlank { currentPlayback.title.ifBlank { contentTitle } },
+                hlsMasterUrl = redeemRes.url,
+                subtitles = mergedSubs.values.toList(),
+                durationSec = if (claimRes.durationSec > 0L) claimRes.durationSec else currentPlayback.durationSec,
+                videoId = claimRes.videoId.ifBlank { currentPlayback.videoId },
+                viewerTier = claimRes.viewerTier.ifBlank { currentPlayback.viewerTier },
+                maxHeight = if (claimRes.maxHeight > 0) claimRes.maxHeight else currentPlayback.maxHeight,
+                renewalToken = claimRes.renewalToken.ifBlank { renewal },
+                progressToken = claimRes.progressToken.ifBlank { currentPlayback.progressToken },
+                playbackSessionId = claimRes.playbackSessionId.ifBlank { currentPlayback.playbackSessionId },
+                claimExpiresAt = claimRes.claimExpiresAt
+            )
+            playbackCache[currentCacheKey(contentType, contentId)] = CachedPlayback(refreshed)
+            Result.success(refreshed)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

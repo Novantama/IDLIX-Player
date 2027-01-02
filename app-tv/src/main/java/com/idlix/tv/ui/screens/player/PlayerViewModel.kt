@@ -81,6 +81,9 @@ class PlayerViewModel(
     private var currentEpisodeNumber: Int? = null
     private var activeProgressToken: String = ""
     private var activePlaybackSessionId: String = ""
+    private var claimRefreshJob: Job? = null
+    private var lastClaimRefreshWindowMs: Long = 0L
+    private var claimRefreshCountInWindow: Int = 0
 
     private var loadStreamJob: Job? = null
     private var nextEpisodeJob: Job? = null
@@ -616,6 +619,36 @@ class PlayerViewModel(
                         SubdlSearchResult.Error.Reason.NETWORK,
                         "Gagal mengunduh subtitle SubDL. Silakan pilih alternatif subtitle lain."
                     )
+                )
+            }
+        }
+    }
+
+    fun refreshExpiredStream(resumePosMs: Long) {
+        val current = _uiState.value.resolvedStream ?: return
+        if (current.renewalToken.isBlank() || claimRefreshJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        if (now - lastClaimRefreshWindowMs > 60_000L) {
+            lastClaimRefreshWindowMs = now
+            claimRefreshCountInWindow = 0
+        }
+        if (claimRefreshCountInWindow >= 2) return
+        claimRefreshCountInWindow++
+
+        claimRefreshJob = viewModelScope.launch {
+            val res = repository.refreshStreamClaim(
+                currentPlayback = current,
+                contentType = currentContentType,
+                contentId = currentContentId,
+                contentTitle = currentContentTitle
+            )
+            res.onSuccess { refreshed ->
+                activeProgressToken = refreshed.progressToken
+                activePlaybackSessionId = refreshed.playbackSessionId
+                _uiState.value = _uiState.value.copy(
+                    resolvedStream = refreshed,
+                    initialPositionMs = resumePosMs.coerceAtLeast(0L),
+                    error = null
                 )
             }
         }

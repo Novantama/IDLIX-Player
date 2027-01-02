@@ -3,7 +3,10 @@ package com.idlix.tv.ui.screens.home
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.WatchHistoryStore
+import com.idlix.data.model.AuthState
+import com.idlix.data.model.CuratedRow
 import com.idlix.data.model.MovieItem
 import com.idlix.data.model.SeriesItem
 import com.idlix.data.model.WatchHistoryItem
@@ -22,6 +25,9 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val heroMovie: MovieItem? = null,
     val continueWatching: List<WatchHistoryItem> = emptyList(),
+    val recommendations: List<MovieItem> = emptyList(),
+    val curatedRows: List<CuratedRow> = emptyList(),
+    val trendingRanks: Map<String, Int> = emptyMap(),
     val trending: List<MovieItem> = emptyList(),
     val popularMovies: List<MovieItem> = emptyList(),
     val popularSeries: List<SeriesItem> = emptyList(),
@@ -47,6 +53,16 @@ class HomeViewModel(
                 _uiState.value = _uiState.value.copy(continueWatching = unfinished)
             }
         }
+        viewModelScope.launch {
+            AuthSessionStore.authState.collect { state ->
+                if (state is AuthState.Authenticated) {
+                    val recs = WatchProgressSyncRepository.default.fetchRecommendations().map { it.toMovieItem() }
+                    _uiState.value = _uiState.value.copy(recommendations = recs)
+                } else {
+                    _uiState.value = _uiState.value.copy(recommendations = emptyList())
+                }
+            }
+        }
         loadHomeData()
     }
 
@@ -60,19 +76,28 @@ class HomeViewModel(
                     val popularDeferred = async { repository.getPopularMovies() }
                     val seriesDeferred = async { repository.getPopularSeries() }
                     val actionDeferred = async { repository.getMoviesByGenre("action") }
+                    val recsDeferred = async { WatchProgressSyncRepository.default.fetchRecommendations().map { it.toMovieItem() } }
+                    val curatedDeferred = async { repository.getHomepageCurated() }
+                    val ranksDeferred = async { repository.getTrendingRankMap() }
 
                     val trending = trendingDeferred.await()
                     val popular = popularDeferred.await()
                     val series = seriesDeferred.await()
                     val action = actionDeferred.await()
+                    val recs = recsDeferred.await()
+                    val (featuredHero, curatedRows) = curatedDeferred.await()
+                    val rankMap = ranksDeferred.await()
                     val unfinished = historyStore.getUnfinishedItems()
 
-                    val hero = trending.firstOrNull() ?: popular.firstOrNull()
+                    val hero = featuredHero.firstOrNull() ?: trending.firstOrNull() ?: popular.firstOrNull()
 
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         heroMovie = hero,
                         continueWatching = unfinished,
+                        recommendations = recs,
+                        curatedRows = curatedRows,
+                        trendingRanks = rankMap,
                         trending = trending,
                         popularMovies = popular,
                         popularSeries = series,

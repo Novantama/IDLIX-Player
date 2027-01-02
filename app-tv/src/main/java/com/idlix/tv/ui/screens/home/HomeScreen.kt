@@ -123,10 +123,21 @@ fun HomeScreen(
                     }
                 }
 
+                if (uiState.recommendations.isNotEmpty()) {
+                    item {
+                        TvSwimlaneRow(
+                            title = "Rekomendasi Untukmu",
+                            items = uiState.recommendations,
+                            onItemClick = { onNavigateToDetail(it.contentType, it.slug) }
+                        )
+                    }
+                }
+
                 item {
                     TvSwimlaneRow(
                         title = stringResource(R.string.trending_now),
                         items = uiState.trending,
+                        rankMap = uiState.trendingRanks,
                         onItemClick = { onNavigateToDetail(it.contentType, it.slug) }
                     )
                 }
@@ -135,6 +146,7 @@ fun HomeScreen(
                     TvSwimlaneRow(
                         title = stringResource(R.string.top_10_movies),
                         items = uiState.popularMovies,
+                        rankMap = uiState.trendingRanks,
                         onItemClick = { onNavigateToDetail(it.contentType, it.slug) }
                     )
                 }
@@ -168,6 +180,15 @@ fun HomeScreen(
                             onItemClick = { onNavigateToDetail(it.contentType, it.slug) }
                         )
                     }
+                }
+                items(uiState.curatedRows.size) { index ->
+                    val row = uiState.curatedRows[index]
+                    TvSwimlaneRow(
+                        title = row.title,
+                        items = row.items,
+                        rankMap = uiState.trendingRanks,
+                        onItemClick = { onNavigateToDetail(it.contentType, it.slug) }
+                    )
                 }
             }
         }

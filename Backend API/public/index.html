@@ -3120,7 +3120,48 @@
       try {
         localStorage.setItem(MY_LIST_KEY, JSON.stringify(list.slice(0, 60)));
       } catch (_) {}
+      const normType = normalizeContentType(item.contentType || item.type, item) === 'tv_series' ? 'tv_series' : 'movie';
+      const bodyPayload = normType === 'tv_series'
+        ? { contentType: 'tv_series', tvSeriesId: String(item.id) }
+        : { contentType: 'movie', movieId: String(item.id) };
+      fetch('/api/watchlist', {
+        method: added ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload)
+      }).catch(() => {});
       return added;
+    }
+
+    async function syncMyListFromServer() {
+      try {
+        const authRes = await fetch('/api/auth/me');
+        if (!authRes.ok) return;
+        const authData = await authRes.json();
+        const username = authData?.user?.username;
+        if (!username) return;
+        const res = await fetch(`/api/users/${encodeURIComponent(String(username).toLowerCase())}/watchlist?page=1&limit=40`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data?.data)) return;
+        const remote = data.data.map((entry) => {
+          const nested = entry.tvSeries || entry.movie || entry;
+          const isSeries = Boolean(entry.tvSeries) || String(entry.contentType || '').toLowerCase() === 'tv_series';
+          return {
+            id: nested.id || entry.id,
+            slug: nested.slug || entry.slug || nested.id,
+            title: nested.title || nested.name || entry.title || 'Tanpa Judul',
+            contentType: isSeries ? 'tv_series' : 'movie',
+            posterPath: nested.posterPath || entry.posterPath || '',
+            backdropPath: nested.backdropPath || entry.backdropPath || '',
+            voteAverage: nested.voteAverage || entry.voteAverage || '',
+            quality: nested.quality || entry.quality || ''
+          };
+        }).filter((it) => it.id && it.slug);
+        if (remote.length > 0) {
+          localStorage.setItem(MY_LIST_KEY, JSON.stringify(remote.slice(0, 60)));
+          if (state.currentView === 'continue') renderContinueView();
+        }
+      } catch (_) {}
     }
 
     function loadAppearance() {
@@ -5557,6 +5598,7 @@
     renderSettingsControls();
     loadHomeView();
     syncWatchProgressFromServer();
+    syncMyListFromServer();
   </script>
 </body>
 </html>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -25,13 +26,20 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -63,6 +71,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var showNotificationsSheet by remember { mutableStateOf(false) }
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -87,12 +96,36 @@ fun HomeScreen(
                     modifier = Modifier.height(28.dp)
                 )
 
-                IconButton(onClick = onNavigateToSettings) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = stringResource(R.string.settings),
-                        tint = TextWhite
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (uiState.isAuthenticated) {
+                        IconButton(onClick = {
+                            showNotificationsSheet = true
+                            viewModel.loadNotifications()
+                        }) {
+                            Box {
+                                Icon(
+                                    imageVector = Icons.Filled.Notifications,
+                                    contentDescription = "Notifikasi",
+                                    tint = TextWhite
+                                )
+                                if (uiState.unreadNotifications > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(8.dp)
+                                            .background(IdlixRed, androidx.compose.foundation.shape.CircleShape)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.settings),
+                            tint = TextWhite
+                        )
+                    }
                 }
             }
 
@@ -162,6 +195,18 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                 }
 
+                if (uiState.recommendations.isNotEmpty()) {
+                    MovieSwimlane(
+                        title = "Rekomendasi Untukmu",
+                        movies = uiState.recommendations,
+                        onMovieClick = { slug ->
+                            val itemType = uiState.recommendations.firstOrNull { it.slug == slug }?.contentType ?: "movie"
+                            onNavigateToDetail(itemType, slug)
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
                 if (uiState.bannerMovies.isEmpty() && uiState.popularMovies.isEmpty()) {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
@@ -208,6 +253,7 @@ fun HomeScreen(
                     MovieSwimlane(
                         title = stringResource(R.string.trending_now),
                         movies = uiState.trending,
+                        rankMap = uiState.trendingRanks,
                         onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
                     )
                     Spacer(modifier = Modifier.height(24.dp))
@@ -249,8 +295,108 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                 }
 
+                uiState.curatedRows.forEach { row ->
+                    if (row.items.isNotEmpty()) {
+                        MovieSwimlane(
+                            title = row.title,
+                            movies = row.items,
+                            rankMap = uiState.trendingRanks,
+                            onMovieClick = { slug ->
+                                val itemType = row.items.firstOrNull { it.slug == slug }?.contentType ?: "movie"
+                                onNavigateToDetail(itemType, slug)
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(40.dp))
             }
+            }
+        }
+    }
+
+    if (showNotificationsSheet) {
+        @OptIn(ExperimentalMaterial3Api::class)
+        ModalBottomSheet(
+            onDismissRequest = { showNotificationsSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = SurfaceDark,
+            contentColor = TextWhite
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Notifikasi & Rilis Baru", color = TextWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (uiState.unreadNotifications > 0) {
+                        TextButton(onClick = { viewModel.markAllNotificationsRead() }) {
+                            Text("Tandai Dibaca", color = IdlixRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                if (uiState.isLoadingNotifications) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = IdlixRed, modifier = Modifier.size(24.dp))
+                    }
+                } else if (uiState.notifications.isEmpty()) {
+                    Text(
+                        text = "Belum ada notifikasi baru untuk akun Anda.",
+                        color = TextMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(vertical = 20.dp)
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.notifications.take(20).forEach { notif ->
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (notif.effectiveRead) BackgroundDark else IdlixRed.copy(alpha = 0.14f)
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = {
+                                    if (!notif.effectiveRead) viewModel.markNotificationRead(notif.id)
+                                    notif.extractTargetNav()?.let { (type, slug) ->
+                                        showNotificationsSheet = false
+                                        onNavigateToDetail(type, slug)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = notif.displayTitle,
+                                        color = TextWhite,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (notif.effectiveRead) FontWeight.Medium else FontWeight.Bold
+                                    )
+                                    if (notif.displayBody.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = notif.displayBody,
+                                            color = TextMuted,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

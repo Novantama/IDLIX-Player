@@ -1,5 +1,6 @@
 package com.idlix.tv.ui.screens.account
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -531,6 +532,124 @@ fun AccountScreen(
                                     text = stringResource(R.string.account_sign_out_everywhere),
                                     fontSize = 12.sp
                                 )
+                            }
+                        }
+                    }
+
+                    // Viewing Profiles (#5 Multi-Profile)
+                    if (uiState.viewingProfiles.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(NetflixDarkCard, RoundedCornerShape(10.dp))
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "Profil Tontonan",
+                                color = NetflixWhite,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                uiState.viewingProfiles.take(6).forEach { profile ->
+                                    val isActive = profile.id == uiState.activeProfileId
+                                    Button(
+                                        onClick = {
+                                            if (!isActive && !profile.requiresPin) {
+                                                viewModel.selectViewingProfile(profile)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.colors(
+                                            containerColor = if (isActive) NetflixRed else NetflixBlack,
+                                            focusedContainerColor = NetflixWhite,
+                                            contentColor = NetflixWhite,
+                                            focusedContentColor = Color.Black
+                                        ),
+                                        border = ButtonDefaults.border(
+                                            focusedBorder = androidx.tv.material3.Border(BorderStroke(2.dp, NetflixWhite))
+                                        ),
+                                        shape = ButtonDefaults.shape(shape = RoundedCornerShape(8.dp))
+                                    ) {
+                                        val suffix = when {
+                                            isActive -> " (Aktif)"
+                                            profile.isKids -> " (Anak)"
+                                            profile.requiresPin -> " (PIN)"
+                                            else -> ""
+                                        }
+                                        Text(
+                                            text = "${profile.name}$suffix",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Notifications & New Releases (#6)
+                    if (uiState.notifications.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(NetflixDarkCard, RoundedCornerShape(10.dp))
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Notifikasi & Rilis Baru" + if (uiState.unreadNotifications > 0) " (${uiState.unreadNotifications})" else "",
+                                    color = NetflixWhite,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (uiState.unreadNotifications > 0) {
+                                    Button(
+                                        onClick = { viewModel.markAllNotificationsRead() },
+                                        colors = ButtonDefaults.colors(
+                                            containerColor = NetflixBlack,
+                                            focusedContainerColor = NetflixRed,
+                                            contentColor = NetflixWhite,
+                                            focusedContentColor = NetflixWhite
+                                        ),
+                                        shape = ButtonDefaults.shape(shape = RoundedCornerShape(6.dp))
+                                    ) {
+                                        Text("Tandai Dibaca", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            uiState.notifications.take(5).forEach { notif ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            if (notif.effectiveRead) NetflixBlack else NetflixRed.copy(alpha = 0.18f),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        text = notif.displayTitle,
+                                        color = NetflixWhite,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (notif.effectiveRead) FontWeight.Medium else FontWeight.Bold
+                                    )
+                                    if (notif.displayBody.isNotBlank()) {
+                                        Text(
+                                            text = notif.displayBody,
+                                            color = NetflixLightGray,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

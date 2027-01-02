@@ -9,24 +9,35 @@ import com.idlix.data.model.ClaimRequest
 import com.idlix.data.model.ClaimResponse
 import com.idlix.data.model.EpisodeResponse
 import com.idlix.data.model.GenreListResponse
+import com.idlix.data.model.HomepageResponse
 import com.idlix.data.model.LoginRequest
 import com.idlix.data.model.LogoutRequest
 import com.idlix.data.model.MovieDetail
 import com.idlix.data.model.MovieListResponse
+import com.idlix.data.model.NotificationsListResponse
 import com.idlix.data.model.PlayInfoResponse
 import com.idlix.data.model.RedeemRequest
 import com.idlix.data.model.RedeemResponse
+import com.idlix.data.model.RefreshClaimRequest
 import com.idlix.data.model.RemoteWatchProgressItem
 import com.idlix.data.model.RemoteWatchProgressSeason
 import com.idlix.data.model.RemoteWatchProgressSeries
 import com.idlix.data.model.RevokeSessionRequest
 import com.idlix.data.model.SearchResponse
+import com.idlix.data.model.SelectViewingProfileRequest
 import com.idlix.data.model.SeriesDetail
 import com.idlix.data.model.SeriesListResponse
+import com.idlix.data.model.TrendingRanksResponse
+import com.idlix.data.model.UserSignalsResponse
+import com.idlix.data.model.ViewingProfilesResponse
 import com.idlix.data.model.WatchProgressListResponse
 import com.idlix.data.model.WatchProgressSingleResponse
 import com.idlix.data.model.WatchProgressUpdateRequest
 import com.idlix.data.model.WatchProgressUpdateResponse
+import com.idlix.data.model.WatchRecommendationsResponse
+import com.idlix.data.model.WatchlistMutationRequest
+import com.idlix.data.model.WatchlistMutationResponse
+import com.idlix.data.model.WatchlistPageResponse
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.WatchProgressSyncRepository
 import kotlinx.coroutines.delay
@@ -87,6 +98,20 @@ private class FakeWatchProgressApi(
     }
     override suspend fun dismissWatchProgress(contentType: String, contentId: String): Response<Unit> = Response.success(Unit)
     override suspend fun clearWatchHistory(): Response<Unit> = Response.success(Unit)
+    override suspend fun refreshClaim(url: String, request: RefreshClaimRequest, origin: String, referer: String): Response<ClaimResponse> = Response.success(ClaimResponse())
+    override suspend fun getWatchRecommendations(): Response<WatchRecommendationsResponse> = Response.success(WatchRecommendationsResponse())
+    override suspend fun getUserWatchlist(username: String, page: Int, limit: Int): Response<WatchlistPageResponse> = Response.success(WatchlistPageResponse())
+    override suspend fun addToWatchlist(request: WatchlistMutationRequest): Response<WatchlistMutationResponse> = Response.success(WatchlistMutationResponse(inWatchlist = true))
+    override suspend fun removeFromWatchlist(request: WatchlistMutationRequest): Response<WatchlistMutationResponse> = Response.success(WatchlistMutationResponse(inWatchlist = false))
+    override suspend fun getHomepage(view: String): Response<HomepageResponse> = Response.success(HomepageResponse())
+    override suspend fun getTrendingRanks(): Response<TrendingRanksResponse> = Response.success(TrendingRanksResponse())
+    override suspend fun getViewingProfiles(): Response<ViewingProfilesResponse> = Response.success(ViewingProfilesResponse())
+    override suspend fun selectViewingProfile(request: SelectViewingProfileRequest): Response<Unit> = Response.success(Unit)
+    override suspend fun getUserSignals(): Response<UserSignalsResponse> = Response.success(UserSignalsResponse())
+    override suspend fun getNotifications(limit: Int, filter: String): Response<NotificationsListResponse> = Response.success(NotificationsListResponse())
+    override suspend fun markNotificationRead(id: String): Response<Unit> = Response.success(Unit)
+    override suspend fun markAllNotificationsRead(): Response<Unit> = Response.success(Unit)
+    override suspend fun dismissNotification(id: String): Response<Unit> = Response.success(Unit)
 }
 
 private class FakeProgressMajorplayApi : MajorplayApiService {

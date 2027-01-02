@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -510,6 +512,109 @@ fun AccountScreen(
                                     fontSize = 12.sp
                                 )
                             }
+                        }
+                    }
+
+                    // Viewing Profiles Card (#5 Multi-Profile)
+                    if (uiState.viewingProfiles.isNotEmpty()) {
+                        var pinPromptProfile by remember { mutableStateOf<com.idlix.data.model.ViewingProfile?>(null) }
+                        var pinInput by remember { mutableStateOf("") }
+
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "Profil Tontonan",
+                                    color = TextWhite,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(uiState.viewingProfiles, key = { it.id }) { profile ->
+                                        val isActive = profile.id == uiState.activeProfileId
+                                        Card(
+                                            onClick = {
+                                                if (!isActive) {
+                                                    if (profile.requiresPin) {
+                                                        pinInput = ""
+                                                        pinPromptProfile = profile
+                                                    } else {
+                                                        viewModel.selectViewingProfile(profile)
+                                                    }
+                                                }
+                                            },
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (isActive) IdlixRed.copy(alpha = 0.2f) else BackgroundDark
+                                            ),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(
+                                                    text = profile.name,
+                                                    color = if (isActive) IdlixRed else TextWhite,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                                val tag = when {
+                                                    isActive -> "Aktif"
+                                                    profile.isKids -> "Anak"
+                                                    profile.requiresPin -> "PIN"
+                                                    else -> "Pilih"
+                                                }
+                                                Text(text = tag, color = TextMuted, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (pinPromptProfile != null) {
+                            AlertDialog(
+                                onDismissRequest = { pinPromptProfile = null },
+                                title = { Text("Masukkan PIN Profil") },
+                                text = {
+                                    OutlinedTextField(
+                                        value = pinInput,
+                                        onValueChange = { pinInput = it.filter { ch -> ch.isDigit() }.take(6) },
+                                        label = { Text("PIN untuk ${pinPromptProfile?.name.orEmpty()}") },
+                                        singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation()
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            val target = pinPromptProfile
+                                            pinPromptProfile = null
+                                            if (target != null) viewModel.selectViewingProfile(target, pinInput)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = IdlixRed)
+                                    ) {
+                                        Text("Buka", color = Color.White)
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { pinPromptProfile = null }) {
+                                        Text("Batal", color = TextMuted)
+                                    }
+                                },
+                                containerColor = SurfaceDark,
+                                titleContentColor = TextWhite,
+                                textContentColor = TextMuted
+                            )
                         }
                     }
 

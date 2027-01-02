@@ -3,10 +3,15 @@ package com.idlix.mobile.ui.screens.home
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.WatchHistoryStore
+import com.idlix.data.model.AccountNotificationItem
+import com.idlix.data.model.AuthState
+import com.idlix.data.model.CuratedRow
 import com.idlix.data.model.MovieItem
 import com.idlix.data.model.SeriesItem
 import com.idlix.data.model.WatchHistoryItem
+import com.idlix.data.repository.AuthRepository
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.WatchProgressSyncRepository
 import kotlinx.coroutines.CancellationException
@@ -23,6 +28,13 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val bannerMovies: List<MovieItem> = emptyList(),
     val continueWatching: List<WatchHistoryItem> = emptyList(),
+    val recommendations: List<MovieItem> = emptyList(),
+    val curatedRows: List<CuratedRow> = emptyList(),
+    val trendingRanks: Map<String, Int> = emptyMap(),
+    val unreadNotifications: Int = 0,
+    val notifications: List<AccountNotificationItem> = emptyList(),
+    val isLoadingNotifications: Boolean = false,
+    val isAuthenticated: Boolean = AuthSessionStore.isAuthenticated(),
     val popularMovies: List<MovieItem> = emptyList(),
     val popularSeries: List<SeriesItem> = emptyList(),
     val trending: List<MovieItem> = emptyList(),
@@ -36,6 +48,7 @@ class HomeViewModel(
 ) : AndroidViewModel(application) {
 
     private val repository = IdlixRepository()
+    private val authRepository = AuthRepository()
     private val historyStore = WatchHistoryStore.getInstance(application.applicationContext)
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -48,6 +61,26 @@ class HomeViewModel(
             historyStore.historyFlow.collect { items ->
                 val unfinished = items.filter { it.isUnfinished }
                 _uiState.value = _uiState.value.copy(continueWatching = unfinished)
+            }
+        }
+        viewModelScope.launch {
+            AuthSessionStore.authState.collect { state ->
+                if (state is AuthState.Authenticated) {
+                    val recs = WatchProgressSyncRepository.default.fetchRecommendations().map { it.toMovieItem() }
+                    val unread = authRepository.getUnreadNotificationCount()
+                    _uiState.value = _uiState.value.copy(
+                        isAuthenticated = true,
+                        recommendations = recs,
+                        unreadNotifications = unread
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isAuthenticated = false,
+                        recommendations = emptyList(),
+                        unreadNotifications = 0,
+                        notifications = emptyList()
+                    )
+                }
             }
         }
         loadData()
@@ -90,11 +123,25 @@ class HomeViewModel(
 
                 val action = repository.getMoviesByGenre("action")
                 val comedy = repository.getMoviesByGenre("comedy")
+                val (featuredHero, curatedRows) = repository.getHomepageCurated()
+                val rankMap = repository.getTrendingRankMap()
+                val recs = if (AuthSessionStore.isAuthenticated()) {
+                    WatchProgressSyncRepository.default.fetchRecommendations().map { it.toMovieItem() }
+                } else {
+                    emptyList()
+                }
+                val unread = if (AuthSessionStore.isAuthenticated()) {
+                    authRepository.getUnreadNotificationCount()
+                } else 0
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     isRefreshing = false,
-                    bannerMovies = trending.ifEmpty { popular }.take(5),
+                    bannerMovies = featuredHero.ifEmpty { trending.ifEmpty { popular } }.take(5),
+                    recommendations = recs,
+                    curatedRows = curatedRows,
+                    trendingRanks = rankMap,
+                    unreadNotifications = unread,
                     popularMovies = popular,
                     popularSeries = series,
                     trending = trending,
@@ -111,6 +158,41 @@ class HomeViewModel(
                     error = e.localizedMessage ?: "Failed to load data"
                 )
             }
+        }
+    }
+
+    fun loadNotifications() {
+        if (!AuthSessionStore.isAuthenticated()) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingNotifications = true)
+            val list = authRepository.getNotifications(limit = 25).getOrDefault(emptyList())
+            val unread = list.count { !it.effectiveRead }
+            _uiState.value = _uiState.value.copy(
+                notifications = list,
+                unreadNotifications = unread,
+                isLoadingNotifications = false
+            )
+        }
+    }
+
+    fun markNotificationRead(id: String) {
+        viewModelScope.launch {
+            authRepository.markNotificationRead(id)
+            val updated = _uiState.value.notifications.map {
+                if (it.id == id) it.copy(isRead = true, read = true) else it
+            }
+            _uiState.value = _uiState.value.copy(
+                notifications = updated,
+                unreadNotifications = updated.count { !it.effectiveRead }
+            )
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        viewModelScope.launch {
+            authRepository.markAllNotificationsRead()
+            val updated = _uiState.value.notifications.map { it.copy(isRead = true, read = true) }
+            _uiState.value = _uiState.value.copy(notifications = updated, unreadNotifications = 0)
         }
     }
 }

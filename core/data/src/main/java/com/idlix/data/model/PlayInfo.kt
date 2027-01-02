@@ -32,6 +32,12 @@ data class ClaimRequest(
 )
 
 @Serializable
+data class RefreshClaimRequest(
+    val renewalToken: String,
+    val progressToken: String? = null
+)
+
+@Serializable
 data class ClaimResponse(
     val kind: String = "",
     val claim: String = "",
@@ -110,5 +116,6 @@ data class ResolvedPlayback(
     val maxHeight: Int = 720,
     val renewalToken: String = "",
     val progressToken: String = "",
-    val playbackSessionId: String = ""
+    val playbackSessionId: String = "",
+    val claimExpiresAt: Long = 0L
 )

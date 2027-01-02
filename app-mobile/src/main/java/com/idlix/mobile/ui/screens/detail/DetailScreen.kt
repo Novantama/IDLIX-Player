@@ -283,6 +283,7 @@ fun DetailScreen(
                     onDismissNextEpisode = { viewModel.dismissNextEpisode() },
                     onRetryPlayback = { viewModel.retryPlayback() },
                     onSaveProgress = { pos, dur, forceFlush -> viewModel.saveProgress(pos, dur, forceFlush) },
+                    onStreamExpired = { pos -> viewModel.refreshExpiredStream(pos) },
                     modifier = Modifier.fillMaxSize()
                 )
             }

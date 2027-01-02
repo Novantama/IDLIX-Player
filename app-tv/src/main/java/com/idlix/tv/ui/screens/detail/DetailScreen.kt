@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
@@ -204,58 +206,91 @@ fun DetailScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Play Button with default focus and clear white outline ring
-                            Button(
-                                onClick = {
-                                    if (contentType == "movie") {
-                                        uiState.movie?.let {
-                                            onNavigateToPlayer("movie", it.id, it.title, it.fullPosterUrl, it.fullBackdropUrl, it.slug, null, null)
-                                        }
-                                    } else {
-                                        val firstEp = uiState.episodes.firstOrNull()
-                                            ?: uiState.series?.defaultSeason?.episodes?.firstOrNull()
-                                        if (firstEp != null) {
-                                            onNavigateToPlayer(
-                                                "episode",
-                                                firstEp.id,
-                                                "${uiState.series?.title} - ${firstEp.name}",
-                                                firstEp.fullStillUrl,
-                                                uiState.series?.fullBackdropUrl,
-                                                uiState.series?.slug,
-                                                uiState.selectedSeason?.seasonNumber ?: 1,
-                                                firstEp.episodeNumber
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = NetflixRed,
-                                    contentColor = NetflixWhite,
-                                    focusedContainerColor = NetflixRed,
-                                    focusedContentColor = NetflixWhite
-                                ),
-                                scale = ButtonDefaults.scale(focusedScale = 1.08f),
-                                border = ButtonDefaults.border(
-                                    focusedBorder = Border(
-                                        border = BorderStroke(2.dp, NetflixWhite)
-                                    )
-                                ),
-                                shape = ButtonDefaults.shape(shape = RoundedCornerShape(6.dp)),
-                                modifier = Modifier.focusRequester(playButtonFocusRequester)
+                            // Play & Watchlist Buttons Row
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = stringResource(R.string.play)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (contentType == "movie") {
-                                        stringResource(R.string.play_now)
-                                    } else {
-                                        stringResource(R.string.play_episode_1)
+                                Button(
+                                    onClick = {
+                                        if (contentType == "movie") {
+                                            uiState.movie?.let {
+                                                onNavigateToPlayer("movie", it.id, it.title, it.fullPosterUrl, it.fullBackdropUrl, it.slug, null, null)
+                                            }
+                                        } else {
+                                            val firstEp = uiState.episodes.firstOrNull()
+                                                ?: uiState.series?.defaultSeason?.episodes?.firstOrNull()
+                                            if (firstEp != null) {
+                                                onNavigateToPlayer(
+                                                    "episode",
+                                                    firstEp.id,
+                                                    "${uiState.series?.title} - ${firstEp.name}",
+                                                    firstEp.fullStillUrl,
+                                                    uiState.series?.fullBackdropUrl,
+                                                    uiState.series?.slug,
+                                                    uiState.selectedSeason?.seasonNumber ?: 1,
+                                                    firstEp.episodeNumber
+                                                )
+                                            }
+                                        }
                                     },
-                                    fontWeight = FontWeight.Bold
-                                )
+                                    colors = ButtonDefaults.colors(
+                                        containerColor = NetflixRed,
+                                        contentColor = NetflixWhite,
+                                        focusedContainerColor = NetflixRed,
+                                        focusedContentColor = NetflixWhite
+                                    ),
+                                    scale = ButtonDefaults.scale(focusedScale = 1.08f),
+                                    border = ButtonDefaults.border(
+                                        focusedBorder = Border(
+                                            border = BorderStroke(2.dp, NetflixWhite)
+                                        )
+                                    ),
+                                    shape = ButtonDefaults.shape(shape = RoundedCornerShape(6.dp)),
+                                    modifier = Modifier.focusRequester(playButtonFocusRequester)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = stringResource(R.string.play)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (contentType == "movie") {
+                                            stringResource(R.string.play_now)
+                                        } else {
+                                            stringResource(R.string.play_episode_1)
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { viewModel.toggleWatchlist() },
+                                    colors = ButtonDefaults.colors(
+                                        containerColor = if (uiState.isBookmarked) Color(0xFF2B2B2B) else Color(0x661E1E1E),
+                                        contentColor = NetflixWhite,
+                                        focusedContainerColor = NetflixWhite,
+                                        focusedContentColor = Color.Black
+                                    ),
+                                    scale = ButtonDefaults.scale(focusedScale = 1.08f),
+                                    border = ButtonDefaults.border(
+                                        focusedBorder = Border(
+                                            border = BorderStroke(2.dp, NetflixWhite)
+                                        )
+                                    ),
+                                    shape = ButtonDefaults.shape(shape = RoundedCornerShape(6.dp))
+                                ) {
+                                    Icon(
+                                        imageVector = if (uiState.isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                        contentDescription = stringResource(R.string.my_list),
+                                        tint = if (uiState.isBookmarked) NetflixRed else NetflixWhite
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (uiState.isBookmarked) "Di Daftar Saya" else stringResource(R.string.my_list),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }

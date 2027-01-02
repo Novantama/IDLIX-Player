@@ -4,8 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
+import com.idlix.data.local.WatchlistStore
 import com.idlix.data.model.WatchHistoryItem
+import com.idlix.data.model.WatchlistItem
 import com.idlix.data.repository.WatchProgressSyncRepository
+import com.idlix.data.repository.WatchlistSyncRepository
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
@@ -16,12 +19,14 @@ import kotlinx.coroutines.launch
 
 enum class LibraryTab {
     HISTORY,
+    WATCHLIST,
     DOWNLOADS
 }
 
 data class LibraryUiState(
     val selectedTab: LibraryTab = LibraryTab.HISTORY,
     val historyItems: List<WatchHistoryItem> = emptyList(),
+    val watchlistItems: List<WatchlistItem> = emptyList(),
     val downloadItems: List<OfflineDownloadItem> = emptyList(),
     val totalStorageBytes: Long = 0L,
     val isLoading: Boolean = false
@@ -32,6 +37,7 @@ class LibraryViewModel(
 ) : AndroidViewModel(application) {
 
     private val historyStore = WatchHistoryStore.getInstance(application.applicationContext)
+    private val watchlistStore = WatchlistStore.getInstance(application.applicationContext)
     private val downloadStore = OfflineDownloadStore.getInstance(application.applicationContext)
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -39,9 +45,15 @@ class LibraryViewModel(
 
     init {
         WatchProgressSyncRepository.default.syncFromServerAsync(getApplication(), force = true)
+        WatchlistSyncRepository.default.syncFromServerAsync(getApplication(), force = true)
         viewModelScope.launch {
             historyStore.historyFlow.collect { items ->
                 _uiState.value = _uiState.value.copy(historyItems = items)
+            }
+        }
+        viewModelScope.launch {
+            watchlistStore.watchlistFlow.collect { items ->
+                _uiState.value = _uiState.value.copy(watchlistItems = items)
             }
         }
         viewModelScope.launch {
@@ -62,6 +74,15 @@ class LibraryViewModel(
     fun removeItem(contentId: String) {
         val itemType = historyStore.getAllHistory().firstOrNull { it.contentId == contentId }?.contentType
         WatchProgressSyncRepository.default.dismissItem(historyStore, contentId, itemType)
+    }
+
+    fun removeWatchlistItem(item: WatchlistItem) {
+        WatchlistSyncRepository.default.removeFromWatchlist(
+            store = watchlistStore,
+            contentId = item.contentId,
+            contentType = item.contentType,
+            slug = item.slug
+        )
     }
 
     fun clearAll() {

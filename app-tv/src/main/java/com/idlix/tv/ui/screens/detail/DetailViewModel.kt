@@ -1,12 +1,16 @@
 package com.idlix.tv.ui.screens.detail
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.idlix.data.local.WatchlistStore
 import com.idlix.data.model.EpisodeItem
 import com.idlix.data.model.MovieDetail
 import com.idlix.data.model.Season
 import com.idlix.data.model.SeriesDetail
+import com.idlix.data.model.WatchlistItem
 import com.idlix.data.repository.IdlixRepository
+import com.idlix.data.repository.WatchlistSyncRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,12 +25,16 @@ data class DetailUiState(
     val selectedSeason: Season? = null,
     val episodes: List<EpisodeItem> = emptyList(),
     val isLoadingEpisodes: Boolean = false,
+    val isBookmarked: Boolean = false,
     val error: String? = null
 )
 
 class DetailViewModel(
+    application: Application
+) : AndroidViewModel(application) {
+
     private val repository: IdlixRepository = IdlixRepository()
-) : ViewModel() {
+    private val watchlistStore: WatchlistStore = WatchlistStore.getInstance(application.applicationContext)
 
     private val _uiState = MutableStateFlow(DetailUiState())
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
@@ -57,7 +65,8 @@ class DetailViewModel(
                         isLoading = false,
                         series = series,
                         selectedSeason = initialSeason,
-                        episodes = episodes
+                        episodes = episodes,
+                        isBookmarked = watchlistStore.contains(series.id, series.slug)
                     )
                 } else {
                     val movie = repository.getMovieDetail(slug)
@@ -70,7 +79,8 @@ class DetailViewModel(
                     }
                     _uiState.value = DetailUiState(
                         isLoading = false,
-                        movie = movie
+                        movie = movie,
+                        isBookmarked = watchlistStore.contains(movie.id, movie.slug)
                     )
                 }
             } catch (e: CancellationException) {
@@ -82,6 +92,35 @@ class DetailViewModel(
                 )
             }
         }
+    }
+
+    fun toggleWatchlist() {
+        val state = _uiState.value
+        val item = state.movie?.let { m ->
+            WatchlistItem(
+                contentId = m.id,
+                contentType = "movie",
+                title = m.title,
+                slug = m.slug,
+                posterUrl = m.fullPosterUrl,
+                backdropUrl = m.fullBackdropUrl,
+                voteAverage = m.voteAverage,
+                year = m.releaseDate?.take(4)
+            )
+        } ?: state.series?.let { s ->
+            WatchlistItem(
+                contentId = s.id,
+                contentType = "tv_series",
+                title = s.title,
+                slug = s.slug,
+                posterUrl = s.fullPosterUrl,
+                backdropUrl = s.fullBackdropUrl,
+                voteAverage = s.voteAverage,
+                year = s.firstAirDate?.take(4)
+            )
+        } ?: return
+        val newValue = WatchlistSyncRepository.default.toggleWatchlist(watchlistStore, item)
+        _uiState.value = _uiState.value.copy(isBookmarked = newValue)
     }
 
     fun selectSeason(seriesSlug: String, season: Season) {

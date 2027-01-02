@@ -7,6 +7,7 @@ import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.model.AuthLoginResult
 import com.idlix.data.model.AuthSessionItem
 import com.idlix.data.model.AuthState
+import com.idlix.data.model.ViewingProfile
 import com.idlix.data.repository.AuthRepository
 import com.idlix.mobile.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,9 @@ data class MobileAccountUiState(
     val isSigningOut: Boolean = false,
     val isLoadingSessions: Boolean = false,
     val sessions: List<AuthSessionItem> = emptyList(),
+    val viewingProfiles: List<ViewingProfile> = emptyList(),
+    val activeProfileId: String? = null,
+    val isSwitchingProfile: Boolean = false,
     val errorMessage: String? = null,
     val statusMessage: String? = null,
     val deviceLimitPrompt: DeviceLimitPrompt? = null
@@ -49,7 +53,13 @@ class AccountViewModel(
             AuthSessionStore.authState.collect { state ->
                 _uiState.value = _uiState.value.copy(authState = state)
                 if (state is AuthState.Guest) {
-                    _uiState.value = _uiState.value.copy(sessions = emptyList())
+                    _uiState.value = _uiState.value.copy(
+                        sessions = emptyList(),
+                        viewingProfiles = emptyList(),
+                        activeProfileId = null
+                    )
+                } else {
+                    loadViewingProfiles()
                 }
             }
         }
@@ -216,6 +226,43 @@ class AccountViewModel(
                 .onFailure { err ->
                     _uiState.value = _uiState.value.copy(errorMessage = err.localizedMessage)
                 }
+        }
+    }
+
+    fun loadViewingProfiles() {
+        viewModelScope.launch {
+            authRepository.getViewingProfiles().onSuccess { resp ->
+                if (resp.enabled && resp.profiles.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(
+                        viewingProfiles = resp.profiles,
+                        activeProfileId = resp.activeId
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(viewingProfiles = emptyList(), activeProfileId = null)
+                }
+            }
+        }
+    }
+
+    fun selectViewingProfile(profile: ViewingProfile, pin: String? = null) {
+        if (_uiState.value.isSwitchingProfile) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSwitchingProfile = true, errorMessage = null)
+            authRepository.selectViewingProfile(profile.id, pin).fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(
+                        isSwitchingProfile = false,
+                        activeProfileId = profile.id,
+                        statusMessage = "Profil diubah ke ${profile.name}"
+                    )
+                },
+                onFailure = { err ->
+                    _uiState.value = _uiState.value.copy(
+                        isSwitchingProfile = false,
+                        errorMessage = err.localizedMessage ?: "Gagal mengganti profil"
+                    )
+                }
+            )
         }
     }
 }

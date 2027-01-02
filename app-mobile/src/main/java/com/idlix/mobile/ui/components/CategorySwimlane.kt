@@ -24,7 +24,8 @@ fun MovieSwimlane(
     title: String,
     movies: List<MovieItem>,
     onMovieClick: (slug: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rankMap: Map<String, Int> = emptyMap()
 ) {
     if (movies.isEmpty()) return
 
@@ -49,6 +50,7 @@ fun MovieSwimlane(
                     posterUrl = movie.fullPosterUrl,
                     rating = movie.voteAverage?.toDoubleOrNull(),
                     quality = movie.quality,
+                    rankBadge = rankMap[movie.id],
                     onClick = { onMovieClick(movie.slug) }
                 )
             }

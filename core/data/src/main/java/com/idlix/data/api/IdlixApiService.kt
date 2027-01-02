@@ -6,24 +6,36 @@ import com.idlix.data.model.ClaimRequest
 import com.idlix.data.model.ClaimResponse
 import com.idlix.data.model.EpisodeResponse
 import com.idlix.data.model.GenreListResponse
+import com.idlix.data.model.HomepageResponse
 import com.idlix.data.model.LoginRequest
 import com.idlix.data.model.LogoutRequest
 import com.idlix.data.model.MovieDetail
 import com.idlix.data.model.MovieListResponse
+import com.idlix.data.model.NotificationsListResponse
 import com.idlix.data.model.PlayInfoResponse
+import com.idlix.data.model.RefreshClaimRequest
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.RevokeSessionRequest
 import com.idlix.data.model.SearchResponse
+import com.idlix.data.model.SelectViewingProfileRequest
 import com.idlix.data.model.SeriesDetail
 import com.idlix.data.model.SeriesListResponse
+import com.idlix.data.model.TrendingRanksResponse
+import com.idlix.data.model.UserSignalsResponse
+import com.idlix.data.model.ViewingProfilesResponse
 import com.idlix.data.model.WatchProgressListResponse
 import com.idlix.data.model.WatchProgressSingleResponse
 import com.idlix.data.model.WatchProgressUpdateRequest
 import com.idlix.data.model.WatchProgressUpdateResponse
+import com.idlix.data.model.WatchRecommendationsResponse
+import com.idlix.data.model.WatchlistMutationRequest
+import com.idlix.data.model.WatchlistMutationResponse
+import com.idlix.data.model.WatchlistPageResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -151,4 +163,70 @@ interface IdlixApiService {
 
     @DELETE("api/auth/me/watch-history")
     suspend fun clearWatchHistory(): Response<Unit>
+
+    @POST
+    suspend fun refreshClaim(
+        @Url url: String,
+        @Body request: RefreshClaimRequest,
+        @Header("Origin") origin: String,
+        @Header("Referer") referer: String
+    ): Response<ClaimResponse>
+
+    @GET("api/watch-progress/recommendations")
+    suspend fun getWatchRecommendations(): Response<WatchRecommendationsResponse>
+
+    @GET("api/users/{username}/watchlist")
+    suspend fun getUserWatchlist(
+        @Path("username") username: String,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 40
+    ): Response<WatchlistPageResponse>
+
+    @POST("api/watchlist")
+    suspend fun addToWatchlist(
+        @Body request: WatchlistMutationRequest
+    ): Response<WatchlistMutationResponse>
+
+    @HTTP(method = "DELETE", path = "api/watchlist", hasBody = true)
+    suspend fun removeFromWatchlist(
+        @Body request: WatchlistMutationRequest
+    ): Response<WatchlistMutationResponse>
+
+    @GET("api/homepage")
+    suspend fun getHomepage(
+        @Query("view") view: String = "web-v1"
+    ): Response<HomepageResponse>
+
+    @GET("api/trending/ranks")
+    suspend fun getTrendingRanks(): Response<TrendingRanksResponse>
+
+    @GET("api/viewing-profiles")
+    suspend fun getViewingProfiles(): Response<ViewingProfilesResponse>
+
+    @POST("api/viewing-profiles/select")
+    suspend fun selectViewingProfile(
+        @Body request: SelectViewingProfileRequest
+    ): Response<Unit>
+
+    @GET("api/me/signals")
+    suspend fun getUserSignals(): Response<UserSignalsResponse>
+
+    @GET("api/notifications")
+    suspend fun getNotifications(
+        @Query("limit") limit: Int = 25,
+        @Query("filter") filter: String = "all"
+    ): Response<NotificationsListResponse>
+
+    @POST("api/notifications/{id}/read")
+    suspend fun markNotificationRead(
+        @Path("id") id: String
+    ): Response<Unit>
+
+    @POST("api/notifications/read-all")
+    suspend fun markAllNotificationsRead(): Response<Unit>
+
+    @DELETE("api/notifications/{id}")
+    suspend fun dismissNotification(
+        @Path("id") id: String
+    ): Response<Unit>
 }

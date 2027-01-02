@@ -144,3 +144,40 @@ data class WatchProgressUpdateResponse(
     val playbackSessionId: String? = null,
     val sequence: Int? = null
 )
+
+@Serializable
+data class RecommendationItem(
+    val id: String = "",
+    val contentType: String = "movie",
+    val title: String = "",
+    val slug: String = "",
+    val posterPath: String? = null,
+    val backdropPath: String? = null,
+    val releaseDate: String? = null,
+    val firstAirDate: String? = null,
+    val voteAverage: String? = null,
+    val quality: String? = null,
+    val numberOfSeasons: Int? = null
+) {
+    fun toMovieItem(): MovieItem {
+        val normalizedType = if (contentType.equals("tv_series", ignoreCase = true) ||
+            contentType.equals("series", ignoreCase = true)
+        ) "tv_series" else "movie"
+        return MovieItem(
+            id = id,
+            title = title.ifBlank { "Untitled" },
+            slug = slug,
+            posterPath = posterPath,
+            backdropPath = backdropPath,
+            releaseDate = releaseDate ?: firstAirDate,
+            voteAverage = voteAverage,
+            quality = quality,
+            contentType = normalizedType
+        )
+    }
+}
+
+@Serializable
+data class WatchRecommendationsResponse(
+    val items: List<RecommendationItem> = emptyList()
+)

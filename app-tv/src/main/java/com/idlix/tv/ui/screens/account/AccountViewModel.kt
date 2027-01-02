@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.AuthSessionStore
+import com.idlix.data.model.AccountNotificationItem
 import com.idlix.data.model.AuthLoginResult
 import com.idlix.data.model.AuthSessionItem
 import com.idlix.data.model.AuthState
+import com.idlix.data.model.ViewingProfile
 import com.idlix.data.repository.AuthRepository
 import com.idlix.tv.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,11 @@ data class TvAccountUiState(
     val isSigningOut: Boolean = false,
     val isLoadingSessions: Boolean = false,
     val sessions: List<AuthSessionItem> = emptyList(),
+    val viewingProfiles: List<ViewingProfile> = emptyList(),
+    val activeProfileId: String? = null,
+    val isSwitchingProfile: Boolean = false,
+    val notifications: List<AccountNotificationItem> = emptyList(),
+    val unreadNotifications: Int = 0,
     val errorMessage: String? = null,
     val statusMessage: String? = null,
     val deviceLimitPrompt: DeviceLimitPrompt? = null
@@ -50,7 +57,16 @@ class AccountViewModel(
             AuthSessionStore.authState.collect { state ->
                 _uiState.value = _uiState.value.copy(authState = state)
                 if (state is AuthState.Guest) {
-                    _uiState.value = _uiState.value.copy(sessions = emptyList())
+                    _uiState.value = _uiState.value.copy(
+                        sessions = emptyList(),
+                        viewingProfiles = emptyList(),
+                        activeProfileId = null,
+                        notifications = emptyList(),
+                        unreadNotifications = 0
+                    )
+                } else {
+                    loadViewingProfiles()
+                    loadNotifications()
                 }
             }
         }
@@ -229,6 +245,74 @@ class AccountViewModel(
                 .onFailure { err ->
                     _uiState.value = _uiState.value.copy(errorMessage = err.localizedMessage)
                 }
+        }
+    }
+
+    fun loadViewingProfiles() {
+        viewModelScope.launch {
+            authRepository.getViewingProfiles().onSuccess { resp ->
+                if (resp.enabled && resp.profiles.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(
+                        viewingProfiles = resp.profiles,
+                        activeProfileId = resp.activeId
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(viewingProfiles = emptyList(), activeProfileId = null)
+                }
+            }
+        }
+    }
+
+    fun selectViewingProfile(profile: ViewingProfile, pin: String? = null) {
+        if (_uiState.value.isSwitchingProfile) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSwitchingProfile = true, errorMessage = null)
+            authRepository.selectViewingProfile(profile.id, pin).fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(
+                        isSwitchingProfile = false,
+                        activeProfileId = profile.id,
+                        statusMessage = "Profil diubah ke ${profile.name}"
+                    )
+                },
+                onFailure = { err ->
+                    _uiState.value = _uiState.value.copy(
+                        isSwitchingProfile = false,
+                        errorMessage = err.localizedMessage ?: "Gagal mengganti profil"
+                    )
+                }
+            )
+        }
+    }
+
+    fun loadNotifications() {
+        viewModelScope.launch {
+            val list = authRepository.getNotifications(limit = 15).getOrDefault(emptyList())
+            _uiState.value = _uiState.value.copy(
+                notifications = list,
+                unreadNotifications = list.count { !it.effectiveRead }
+            )
+        }
+    }
+
+    fun markNotificationRead(id: String) {
+        viewModelScope.launch {
+            authRepository.markNotificationRead(id)
+            val updated = _uiState.value.notifications.map {
+                if (it.id == id) it.copy(isRead = true, read = true) else it
+            }
+            _uiState.value = _uiState.value.copy(
+                notifications = updated,
+                unreadNotifications = updated.count { !it.effectiveRead }
+            )
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        viewModelScope.launch {
+            authRepository.markAllNotificationsRead()
+            val updated = _uiState.value.notifications.map { it.copy(isRead = true, read = true) }
+            _uiState.value = _uiState.value.copy(notifications = updated, unreadNotifications = 0)
         }
     }
 }

@@ -49,11 +49,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -645,6 +647,19 @@ fun PlayerScreen(
                 val playerListener = object : Player.Listener {
                     override fun onTracksChanged(tracks: Tracks) {
                         refreshTrackOptions(exoPlayer)
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        var cause: Throwable? = error
+                        while (cause != null) {
+                            if (cause is HttpDataSource.InvalidResponseCodeException &&
+                                cause.responseCode in setOf(401, 403, 410)
+                            ) {
+                                viewModel.refreshExpiredStream(exoPlayer.currentPosition.coerceAtLeast(0L))
+                                break
+                            }
+                            cause = cause.cause
+                        }
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {

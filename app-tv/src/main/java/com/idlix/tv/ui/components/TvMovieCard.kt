@@ -56,6 +56,7 @@ fun TvMovieCard(
     posterUrl: String,
     rating: String,
     quality: String? = null,
+    rankBadge: Int? = null,
     modifier: Modifier = Modifier,
     width: Int = 135,
     height: Int = 200,
@@ -112,6 +113,24 @@ fun TvMovieCard(
                     .align(Alignment.BottomCenter)
                     .background(BottomScrimBrush)
             )
+
+            // Top left Top-10 rank badge (if any)
+            if (rankBadge != null && rankBadge in 1..10) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "#$rankBadge",
+                        color = NetflixGold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
 
             // Top quality badge (if any)
             if (!quality.isNullOrBlank()) {

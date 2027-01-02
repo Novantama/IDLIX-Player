@@ -62,9 +62,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -122,6 +124,7 @@ fun MobilePlayerView(
     onDismissNextEpisode: () -> Unit,
     onRetryPlayback: () -> Unit,
     onSaveProgress: (currentPosMs: Long, durationMs: Long, forceFlush: Boolean) -> Unit,
+    onStreamExpired: (resumePosMs: Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -428,11 +431,25 @@ fun MobilePlayerView(
             val latestIsNextDismissed by rememberUpdatedState(isNextEpisodeDismissed)
             val latestOnPlayNextEpisode by rememberUpdatedState(onPlayNextEpisode)
             val latestOnSaveProgress by rememberUpdatedState(onSaveProgress)
+            val latestOnStreamExpired by rememberUpdatedState(onStreamExpired)
 
             DisposableEffect(lifecycleOwner, exoPlayer) {
                 val listener = object : Player.Listener {
                     override fun onTracksChanged(tracks: Tracks) {
                         refreshTrackOptions(exoPlayer)
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        var cause: Throwable? = error
+                        while (cause != null) {
+                            if (cause is HttpDataSource.InvalidResponseCodeException &&
+                                cause.responseCode in setOf(401, 403, 410)
+                            ) {
+                                latestOnStreamExpired(exoPlayer.currentPosition.coerceAtLeast(0L))
+                                break
+                            }
+                            cause = cause.cause
+                        }
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {

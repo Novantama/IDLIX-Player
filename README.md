@@ -15,7 +15,7 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.3-e50914?style=for-the-badge&logo=github" alt="Latest Release v2.0.3" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.4-e50914?style=for-the-badge&logo=github" alt="Latest Release v2.0.4" /></a>
   <a href="https://github.com/Novantama/IDLIX-Player/releases"><img src="https://img.shields.io/badge/Platform-TV%20%7C%20Mobile%20%7C%20Web-00c853?style=for-the-badge&logo=android" alt="Platforms" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin Compose" /></a>
   <a href="https://fastify.dev"><img src="https://img.shields.io/badge/Gateway-Fastify%20TS-ff6d00?style=for-the-badge&logo=fastify" alt="Fastify Backend" /></a>
@@ -26,9 +26,9 @@ Dua aplikasi native (**Leanback D-Pad** untuk Android TV & **Material 3** untuk 
 <br />
 
 <p>
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.3/Idlix-TV-v2.0.3.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v2.0.3_(4,1_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-TV-v2.0.4.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_TV-v2.0.4_(4,1_MB)-e50914?style=for-the-badge" alt="Unduh APK Android TV" /></a>
   &nbsp;
-  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.3/Idlix-Mobile-v2.0.3.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v2.0.3_(4,3_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
+  <a href="https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-Mobile-v2.0.4.apk"><img src="https://img.shields.io/badge/⬇_Unduh_APK_Mobile-v2.0.4_(4,4_MB)-1f6feb?style=for-the-badge" alt="Unduh APK Android Mobile" /></a>
 </p>
 
 <p>
@@ -75,8 +75,8 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 | Platform | Versi | File Installer | Ukuran | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| **Android TV / Google TV** | **v2.0.3** | [`Idlix-TV-v2.0.3.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.3/Idlix-TV-v2.0.3.apk) | 4,1 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.3-success) |
-| **Android Mobile (HP / Tablet)** | **v2.0.3** | [`Idlix-Mobile-v2.0.3.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.3/Idlix-Mobile-v2.0.3.apk) | 4,3 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.3-success) |
+| **Android TV / Google TV** | **v2.0.4** | [`Idlix-TV-v2.0.4.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-TV-v2.0.4.apk) | 4,1 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.4-success) |
+| **Android Mobile (HP / Tablet)** | **v2.0.4** | [`Idlix-Mobile-v2.0.4.apk`](https://github.com/Novantama/IDLIX-Player/releases/download/v2.0.4/Idlix-Mobile-v2.0.4.apk) | 4,4 MB | ![Latest](https://img.shields.io/badge/Latest-v2.0.4-success) |
 | **Backend API & Web Player** | **Active** | [`Backend API/`](Backend%20API/) | — | ![Ready](https://img.shields.io/badge/Service-Ready-blue) |
 
 > **Sudah terpasang versi lama?** Buka **Pengaturan → Cek Update** langsung dari TV atau HP — manifest versi dan tautan unduhan dibaca otomatis dari [`releases.ini`](releases.ini).
@@ -111,15 +111,23 @@ Semua file installer resmi tersedia di [GitHub Releases](https://github.com/Nova
 
 ## Yang Baru
 
-### **v2.0.3** — Sinkronisasi Online Lanjutkan Menonton, Opsi Pemutar Lengkap & Unduhan Batch
-- **Sinkronisasi Online Lanjutkan Menonton (HP ↔ TV ↔ Web Player)** — Terintegrasi langsung dengan API resmi akun IDLIX (`/api/watch-progress`) saat pengguna login: auto-pull saat membuka beranda/riwayat, resume dari posisi terakhir lintas perangkat, auto-push progress ter-throttle (`PATCH`) & force flush saat pause/tutup player, serta propagasi hapus riwayat (`DELETE`).
-- **Kecepatan Putar `0.25x` – `5x`** — Diperluas menjadi 9 opsi (`0.25x`, `0.5x`, `0.75x`, `1x`, `1.25x`, `1.5x`, `2x`, `3x`, `5x`) dengan daftar *scrollable* di TV & Mobile.
-- **Opsi Pemutar (Kualitas, Audio, Lompat Waktu & Info Video)** — Panel baru di Mobile (`PlayerOptionsBottomSheet`) dan drawer ramah D-Pad di TV (`TvPlayerOptionsModal`) untuk memilih resolusi video, trek audio, lompat ke timestamp tertentu, dan melihat detail teknis stream.
-- **Kunci Layar Pemutar (Mobile)** — Menonaktifkan gestur dan tap tak disengaja selama menonton; ketuk layar untuk membuka tombol **Ketuk untuk Buka Kunci Layar**.
-- **Peningkatan Unduhan Offline (Mobile)** — Tambahan **Unduh Season** (semua episode sekaligus), kontrol **Jeda Semua / Lanjutkan Semua**, dan tab filter (`Semua`, `Aktif`, `Selesai`) di halaman Unduhan.
+### **v2.0.4** — Adaptasi Penuh 6 Fitur Web IDLIX (Watchlist Sync, Auto-Refresh Stream, Rekomendasi, Top 10, Multi-Profil & Notifikasi)
+- **Sinkronisasi Online *Daftar Saya / Watchlist* (HP ↔ TV ↔ Web Player)** — Terintegrasi ke `/api/users/{username}/watchlist` dan `POST`/`DELETE /api/watchlist` lengkap dengan tab **Daftar Saya** di Library Mobile dan halaman **Daftar Saya** khusus D-Pad di Android TV.
+- **Auto-Refresh Stream Tanpa Putus (`/api/watch/session/refresh-claim`)** — Saat URL HLS kedaluwarsa (`HTTP 401/403/410`), player otomatis memperbarui claim dan melanjutkan pemutaran dari detik terakhir (dibatasi aman maks. 2x per menit).
+- **Baris *Rekomendasi Untukmu* (`/api/watch-progress/recommendations`)** — Rekomendasi personal tampil langsung di beranda TV & Mobile saat login.
+- **Top 10 Trending Badge & Beranda Kurasi Resmi** — Terhubung ke `/api/homepage?view=web-v1` dan `/api/trending/ranks` dengan badge peringkat `#1`–`#10` pada kartu poster.
+- **Multi-Profil Tontonan (`/api/viewing-profiles`)** — Pemilih profil keluarga/anak (termasuk dukungan PIN) di halaman Akun Mobile & TV; otomatis menyegarkan riwayat, watchlist, dan rekomendasi sesuai profil aktif.
+- **Notifikasi & Rilis Baru (`/api/me/signals` & `/api/notifications`)** — Ikon lonceng dengan badge belum dibaca + bottom sheet di Mobile dan panel notifikasi di halaman Akun TV, dengan navigasi langsung ke detail film/serial.
 
 <details>
-<summary><strong>Riwayat rilis sebelumnya (v1.0.11 – v2.0.2)</strong></summary>
+<summary><strong>Riwayat rilis sebelumnya (v1.0.11 – v2.0.3)</strong></summary>
+
+- **v2.0.3 — Sinkronisasi Online Lanjutkan Menonton, Opsi Pemutar Lengkap & Unduhan Batch**:
+  - **Sinkronisasi Online Lanjutkan Menonton (HP ↔ TV ↔ Web Player)** — Terintegrasi langsung dengan API resmi akun IDLIX (`/api/watch-progress`) saat pengguna login: auto-pull saat membuka beranda/riwayat, resume dari posisi terakhir lintas perangkat, auto-push progress ter-throttle (`PATCH`) & force flush saat pause/tutup player, serta propagasi hapus riwayat (`DELETE`).
+  - **Kecepatan Putar `0.25x` – `5x`** — Diperluas menjadi 9 opsi (`0.25x`, `0.5x`, `0.75x`, `1x`, `1.25x`, `1.5x`, `2x`, `3x`, `5x`) dengan daftar *scrollable* di TV & Mobile.
+  - **Opsi Pemutar (Kualitas, Audio, Lompat Waktu & Info Video)** — Panel baru di Mobile (`PlayerOptionsBottomSheet`) dan drawer ramah D-Pad di TV (`TvPlayerOptionsModal`) untuk memilih resolusi video, trek audio, lompat ke timestamp tertentu, dan melihat detail teknis stream.
+  - **Kunci Layar Pemutar (Mobile)** — Menonaktifkan gestur dan tap tak disengaja selama menonton; ketuk layar untuk membuka tombol **Ketuk untuk Buka Kunci Layar**.
+  - **Peningkatan Unduhan Offline (Mobile)** — Tambahan **Unduh Season** (semua episode sekaligus), kontrol **Jeda Semua / Lanjutkan Semua**, dan tab filter (`Semua`, `Aktif`, `Selesai`) di halaman Unduhan.
 
 - **v2.0.2 — Perbaikan Crash Pemutaran Tanpa Login (Android TV) & Hardening Turnstile**:
   - **Isolasi Proses `:verify` (`IdlixTvApp`)** — Membatasi inisialisasi `PlayerAppearanceStore`, `TvChannelSyncWorker` (`WorkManager`), dan observer Watch Next hanya di proses utama sehingga proses verifikasi Turnstile (`:verify`) tidak lagi memicu crash saat pengguna belum login memutar video.

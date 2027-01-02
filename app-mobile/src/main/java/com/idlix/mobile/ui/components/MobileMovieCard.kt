@@ -46,6 +46,7 @@ fun MobileMovieCard(
     posterUrl: String?,
     rating: Double?,
     quality: String? = null,
+    rankBadge: Int? = null,
     width: Dp? = 120.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -71,6 +72,29 @@ fun MobileMovieCard(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
+
+                // Top left Top-10 rank badge if available
+                if (rankBadge != null && rankBadge in 1..10) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(4.dp)
+                            .background(
+                                color = Color.Black.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(4.dp)
+                            )
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "#$rankBadge",
+                            color = RatingGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
 
                 // Top right quality badge if available
                 if (!quality.isNullOrBlank()) {

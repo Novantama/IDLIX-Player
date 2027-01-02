@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
+import com.idlix.data.local.WatchlistStore
 import com.idlix.data.model.EpisodeItem
 import com.idlix.data.model.MovieDetail
 import com.idlix.data.model.PlaybackVerificationChallenge
@@ -17,9 +18,11 @@ import com.idlix.data.model.SubdlQuery
 import com.idlix.data.model.SubdlSearchResult
 import com.idlix.data.model.SubdlSubtitle
 import com.idlix.data.model.SubtitleTrack
+import com.idlix.data.model.WatchlistItem
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.SubdlRepository
 import com.idlix.data.repository.WatchProgressSyncRepository
+import com.idlix.data.repository.WatchlistSyncRepository
 import com.idlix.data.util.SubdlTitleCleaner
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
@@ -96,7 +99,7 @@ class DetailViewModel(
 
     private val repository = IdlixRepository()
     private val historyStore = WatchHistoryStore.getInstance(application.applicationContext)
-    private val bookmarkPrefs = application.applicationContext.getSharedPreferences("idlix_watchlist", Context.MODE_PRIVATE)
+    private val watchlistStore = WatchlistStore.getInstance(application.applicationContext)
 
     private val downloadStore = OfflineDownloadStore.getInstance(application.applicationContext)
 
@@ -121,6 +124,9 @@ class DetailViewModel(
     private var currentEpisodeNumber: Int? = null
     private var activeProgressToken: String = ""
     private var activePlaybackSessionId: String = ""
+    private var claimRefreshJob: Job? = null
+    private var lastClaimRefreshWindowMs: Long = 0L
+    private var claimRefreshCountInWindow: Int = 0
 
     private var playbackJob: Job? = null
     private var resolveNextEpisodeJob: Job? = null
@@ -163,8 +169,7 @@ class DetailViewModel(
                 ?: slug.takeIf { it.isNotBlank() && it != targetContentId }
                 ?: slug
 
-            val bookmarkKey = "${if (contentType == "episode" || contentType == "tv_series") "series" else contentType}:$effectiveSlug"
-            val savedBookmark = bookmarkPrefs.getBoolean(bookmarkKey, false)
+            val savedBookmark = watchlistStore.contains(targetContentId.orEmpty(), effectiveSlug)
             _uiState.value = _uiState.value.copy(
                 isLoadingDetail = true,
                 detailError = null,
@@ -223,6 +228,7 @@ class DetailViewModel(
                             isLoadingDetail = false,
                             series = series,
                             movie = null,
+                            isBookmarked = watchlistStore.contains(series.id, series.slug),
                             selectedSeason = initialSeason,
                             episodes = initialEpisodes,
                             selectedEpisode = matchedEp,
@@ -251,6 +257,7 @@ class DetailViewModel(
                             isLoadingDetail = false,
                             movie = movie,
                             series = null,
+                            isBookmarked = watchlistStore.contains(movie.id, movie.slug),
                             episodes = emptyList()
                         )
                         if (shouldTriggerAutoPlay) {
@@ -985,10 +992,69 @@ class DetailViewModel(
     }
 
     fun toggleBookmark(contentType: String, slug: String) {
-        val bookmarkKey = "${if (contentType == "episode" || contentType == "tv_series") "series" else contentType}:$slug"
-        val newValue = !_uiState.value.isBookmarked
-        bookmarkPrefs.edit().putBoolean(bookmarkKey, newValue).apply()
+        val state = _uiState.value
+        val item = state.movie?.let { m ->
+            WatchlistItem(
+                contentId = m.id,
+                contentType = "movie",
+                title = m.title,
+                slug = m.slug,
+                posterUrl = m.fullPosterUrl,
+                backdropUrl = m.fullBackdropUrl,
+                voteAverage = m.voteAverage,
+                year = m.releaseDate?.take(4)
+            )
+        } ?: state.series?.let { s ->
+            WatchlistItem(
+                contentId = s.id,
+                contentType = "tv_series",
+                title = s.title,
+                slug = s.slug,
+                posterUrl = s.fullPosterUrl,
+                backdropUrl = s.fullBackdropUrl,
+                voteAverage = s.voteAverage,
+                year = s.firstAirDate?.take(4)
+            )
+        } ?: WatchlistItem(
+            contentId = currentContentId.ifBlank { slug },
+            contentType = if (contentType == "episode" || contentType == "tv_series" || contentType == "series") "tv_series" else "movie",
+            title = currentContentTitle.ifBlank { slug },
+            slug = slug,
+            posterUrl = currentPosterUrl,
+            backdropUrl = currentBackdropUrl
+        )
+        val newValue = WatchlistSyncRepository.default.toggleWatchlist(watchlistStore, item)
         _uiState.value = _uiState.value.copy(isBookmarked = newValue)
+    }
+
+    fun refreshExpiredStream(resumePosMs: Long) {
+        val current = _uiState.value.resolvedStream ?: return
+        if (current.renewalToken.isBlank() || claimRefreshJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        if (now - lastClaimRefreshWindowMs > 60_000L) {
+            lastClaimRefreshWindowMs = now
+            claimRefreshCountInWindow = 0
+        }
+        if (claimRefreshCountInWindow >= 2) return
+        claimRefreshCountInWindow++
+
+        claimRefreshJob = viewModelScope.launch {
+            val res = repository.refreshStreamClaim(
+                currentPlayback = current,
+                contentType = currentContentType,
+                contentId = currentContentId,
+                contentTitle = currentContentTitle
+            )
+            res.onSuccess { refreshed ->
+                activeProgressToken = refreshed.progressToken
+                activePlaybackSessionId = refreshed.playbackSessionId
+                _uiState.value = _uiState.value.copy(
+                    resolvedStream = refreshed,
+                    initialPositionMs = resumePosMs.coerceAtLeast(0L),
+                    streamError = null
+                )
+            }
+        }
     }
 
     /** Enqueue the movie, or the selected/first episode, for offline download. */

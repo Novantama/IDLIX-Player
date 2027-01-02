@@ -20,6 +20,7 @@ fun TvSwimlaneRow(
     title: String,
     items: List<MovieItem>,
     modifier: Modifier = Modifier,
+    rankMap: Map<String, Int> = emptyMap(),
     onItemFocus: ((MovieItem) -> Unit)? = null,
     onItemClick: (MovieItem) -> Unit
 ) {
@@ -47,6 +48,7 @@ fun TvSwimlaneRow(
                     posterUrl = movie.fullPosterUrl,
                     rating = movie.formattedRating,
                     quality = movie.quality,
+                    rankBadge = rankMap[movie.id],
                     modifier = Modifier.padding(end = 12.dp),
                     onFocus = { onItemFocus?.invoke(movie) },
                     onClick = { onItemClick(movie) }

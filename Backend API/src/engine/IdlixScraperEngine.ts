@@ -18,6 +18,7 @@ export interface ResolvedPlaybackResult {
   renewalToken?: string;
   progressToken?: string;
   playbackSessionId?: string;
+  claimExpiresAt?: number;
 }
 
 export class IdlixScraperEngine {
@@ -555,6 +556,113 @@ export class IdlixScraperEngine {
     });
   }
 
+  public async refreshPlaybackClaim(body: any): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/watch/session/refresh-claim', {
+      method: 'POST',
+      body,
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getWatchRecommendations(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/watch-progress/recommendations', {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getUserWatchlist(username: string, page = 1, limit = 40): Promise<{ status: number; data: any }> {
+    return this.executeFetch(
+      `/api/users/${encodeURIComponent(username.toLowerCase())}/watchlist?page=${page}&limit=${limit}`,
+      {
+        method: 'GET',
+        headers: { 'X-Client-Version': '1.9.0' },
+      }
+    );
+  }
+
+  public async addToWatchlist(body: any): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/watchlist', {
+      method: 'POST',
+      body,
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async removeFromWatchlist(body: any): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/watchlist', {
+      method: 'DELETE',
+      body,
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getHomepage(view = 'web-v1'): Promise<{ status: number; data: any }> {
+    return this.executeFetch(`/api/homepage?view=${encodeURIComponent(view)}`, {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getTrendingRanks(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/trending/ranks', {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getViewingProfiles(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/viewing-profiles', {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async selectViewingProfile(body: any): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/viewing-profiles/select', {
+      method: 'POST',
+      body,
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getUserSignals(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/me/signals', {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async getNotifications(limit = 25, filter = 'all'): Promise<{ status: number; data: any }> {
+    return this.executeFetch(`/api/notifications?limit=${limit}&filter=${encodeURIComponent(filter)}`, {
+      method: 'GET',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async markNotificationRead(id: string): Promise<{ status: number; data: any }> {
+    return this.executeFetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+      body: {},
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async markAllNotificationsRead(): Promise<{ status: number; data: any }> {
+    return this.executeFetch('/api/notifications/read-all', {
+      method: 'POST',
+      body: {},
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
+  public async dismissNotification(id: string): Promise<{ status: number; data: any }> {
+    return this.executeFetch(`/api/notifications/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { 'X-Client-Version': '1.9.0' },
+    });
+  }
+
   public getAuthStatus() {
     return {
       success: true,
@@ -989,6 +1097,7 @@ export class IdlixScraperEngine {
       renewalToken: claimRes.renewalToken || '',
       progressToken: claimRes.progressToken || '',
       playbackSessionId: claimRes.playbackSessionId || '',
+      claimExpiresAt: claimRes.claimExpiresAt || 0,
     };
   }
 

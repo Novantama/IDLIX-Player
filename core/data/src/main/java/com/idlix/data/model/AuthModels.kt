@@ -79,7 +79,8 @@ data class IdlixUser(
 
 @Serializable
 data class AuthMeResponse(
-    val user: IdlixUser? = null
+    val user: IdlixUser? = null,
+    val watchlistIds: List<String> = emptyList()
 )
 
 @Serializable
