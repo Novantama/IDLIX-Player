@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#141414">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,6 +51,8 @@
       color: var(--tv-white);
       min-height: 100vh;
       overflow-x: hidden;
+      touch-action: pan-x pan-y;
+      -webkit-text-size-adjust: 100%;
       scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
       scrollbar-width: thin;
     }
@@ -2212,11 +2214,11 @@
         right: 0;
         bottom: 0;
         width: 100% !important;
-        height: 62px;
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
         flex-direction: row;
         align-items: center;
         justify-content: space-around;
-        padding: 4px 8px;
+        padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
         border-right: none;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
       }
@@ -2257,7 +2259,8 @@
       .nav-rail:focus-within ~ .main-viewport,
       .nav-rail.expanded ~ .main-viewport {
         padding-left: 0;
-        padding-bottom: 68px;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
       }
 
       .hero-content,
@@ -2285,8 +2288,31 @@
 
       .player-topbar,
       .player-bottombar {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: calc(16px + env(safe-area-inset-left, 0px));
+        padding-right: calc(16px + env(safe-area-inset-right, 0px));
+      }
+
+      .player-topbar {
+        padding-top: calc(16px + env(safe-area-inset-top, 0px));
+      }
+
+      .player-bottombar {
+        padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      }
+
+      /* Prevent iOS Safari/PWA auto-zoom on form focus (< 16px triggers zoom) */
+      .search-bar input,
+      .settings-input,
+      .subdl-mini-input,
+      input[type="text"],
+      input[type="search"],
+      input[type="url"],
+      input[type="password"],
+      input[type="number"],
+      input[type="email"],
+      select,
+      textarea {
+        font-size: 16px;
       }
 
       .volume-slider {
@@ -7236,6 +7262,14 @@
     initEventListeners();
     renderSettingsControls();
     updatePwaUi();
+
+    // Lock pinch-zoom on iOS Safari / PWA (iOS 10+ ignores user-scalable=no)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+      document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+    });
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
 
     // Register PWA Service Worker
     if ('serviceWorker' in navigator) {

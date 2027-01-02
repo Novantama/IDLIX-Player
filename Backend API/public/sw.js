@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idlix-pwa-shell-v208';
+const CACHE_NAME = 'idlix-pwa-shell-v210';
 const SHELL_ASSETS = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
