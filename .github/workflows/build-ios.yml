@@ -8,6 +8,9 @@ on:
       - ".github/workflows/build-ios.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     name: Build Unsigned iOS IPA
@@ -88,3 +91,17 @@ jobs:
         with:
           name: Idlix-iOS-v${{ steps.version.outputs.ios_ver }}-unsigned
           path: app-ios/build/Idlix-iOS-v${{ steps.version.outputs.ios_ver }}-unsigned.ipa
+
+      - name: Attach Unsigned IPA to GitHub Release (if exists)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IOS_VER: ${{ steps.version.outputs.ios_ver }}
+        run: |
+          TAG="v${IOS_VER}"
+          IPA="app-ios/build/Idlix-iOS-v${IOS_VER}-unsigned.ipa"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${IPA}" --clobber
+            echo "Uploaded ${IPA} to GitHub Release ${TAG}."
+          else
+            echo "Release ${TAG} does not exist yet; skipping release upload."
+          fi
